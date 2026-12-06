@@ -65,7 +65,9 @@ textarea{min-height:70px;resize:vertical}
 #login{display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:16px}
 .lcard{background:#fff;border-radius:14px;padding:26px 22px;width:100%;max-width:360px;box-shadow:0 4px 20px rgba(0,0,0,.12);text-align:center}
 .lcard img{height:60px;margin-bottom:8px}.lcard h1{font-size:19px;color:#1a73b8}.lcard p{color:#888;font-size:13px;margin:4px 0 12px}
-.lcard label{text-align:left}.err{color:#c0392b;font-size:12.5px;min-height:18px;margin-top:8px}
+.lcard label{text-align:left}
+.guia{text-align:left;background:#eef5fb;border:1px solid #cfe0ef;border-radius:10px;padding:12px 14px;margin-top:16px;font-size:13px;color:#33475b;line-height:1.45}
+.guia ol{margin:6px 0 8px 18px}.guia li{margin-bottom:3px}.guia p{margin-top:6px;font-size:12.5px}.err{color:#c0392b;font-size:12.5px;min-height:18px;margin-top:8px}
 #app,#toast{display:none}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:11px 18px;border-radius:22px;font-size:13.5px;z-index:99;max-width:90%;text-align:center}
 .resumen{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:#4a5b6c;margin:8px 2px}
@@ -123,6 +125,17 @@ textarea{min-height:70px;resize:vertical}
     <label>Contraseña</label><input type="password" id="password" autocomplete="current-password"/>
     <button class="btn block" style="margin-top:16px" onclick="login()">Ingresar</button>
     <div class="err" id="login-err"></div>
+    <div class="guia">
+      <b>¿Cómo ingresar?</b>
+      <ol>
+        <li>Escriba el <b>mismo correo y contraseña</b> que usa en la App Monitoreo Pucará.</li>
+        <li>Toque <b>Ingresar</b>.</li>
+        <li>Complete el formulario de ingreso, agregue fotos (opcional) y <b>firme con el dedo</b>.</li>
+        <li>Toque <b>Guardar ingreso</b>: el informe se envía solo a Monitoreo.</li>
+      </ol>
+      <p>¿No tiene cuenta? Regístrese primero en la App Monitoreo Pucará o pídala a su supervisor.</p>
+      <p>💡 <b>Tip:</b> guarde esta página en su pantalla de inicio. iPhone: botón Compartir → “Agregar a pantalla de inicio”. Android: menú ⋮ → “Agregar a pantalla de inicio”.</p>
+    </div>
   </div>
 </div>
 

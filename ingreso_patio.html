@@ -90,8 +90,9 @@ textarea{min-height:70px;resize:vertical}
 .badge.b-geo{background:#e3f2fd;color:#1a73b8}
 #visor{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:120;align-items:center;justify-content:center}
 #visor img{max-width:100%;max-height:100%;object-fit:contain}
-#modal,#fin,#xl{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:16px}
-#xl .box,#fin .box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:360px;text-align:center}
+#modal,#fin,#xl,#recup{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:16px}
+#recup .box,#xl .box,#fin .box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:360px;text-align:center}
+#recup h4{color:#1a73b8;font-size:18px}#recup p{font-size:13px;color:#555;margin:6px 0 4px}#recup .box{text-align:left}
 #xl h4{color:#1d6f42;font-size:18px}#xl p{font-size:13px;color:#555;margin:6px 0 4px}#xl .box{text-align:left}
 #fin h4{color:#27ae60;font-size:19px}#fin p{font-size:13.5px;color:#555;margin:6px 0 14px}#fin .btn{margin-top:8px}
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:16px}
@@ -125,11 +126,12 @@ textarea{min-height:70px;resize:vertical}
     <label>Contraseña</label><input type="password" id="password" autocomplete="current-password"/>
     <button class="btn block" style="margin-top:16px" onclick="login()">Ingresar</button>
     <div class="err" id="login-err"></div>
+    <button class="chip" style="margin-top:2px" onclick="olvido()">¿Olvidó su contraseña?</button>
     <div class="guia">
       <b>¿Cómo ingresar?</b>
       <ol>
         <li>Escriba el <b>mismo correo y contraseña</b> que usa en la App Monitoreo Pucará.</li>
-        <li>Toque <b>Ingresar</b>.</li>
+        <li>Toque <b>Ingresar</b>. Si no recuerda la contraseña, escriba su correo y toque <b>¿Olvidó su contraseña?</b>: le llegará un enlace para crear una nueva.</li>
         <li>Complete el formulario de ingreso, agregue fotos (opcional) y <b>firme con el dedo</b>.</li>
         <li>Toque <b>Guardar ingreso</b>: el informe se envía solo a Monitoreo.</li>
       </ol>
@@ -257,6 +259,13 @@ textarea{min-height:70px;resize:vertical}
   <button class="btn block" style="margin-top:8px" onclick="xlHacer('enviar')">✉️ Enviar a Geotecnia</button>
   <button class="btn sec block" style="margin-top:8px" onclick="$('xl').style.display='none'">Cancelar</button>
 </div></div>
+<div id="recup"><div class="box">
+  <h4>🔑 Cree su nueva contraseña</h4><p>Escriba una contraseña de al menos 6 caracteres. La usará también en la App Monitoreo Pucará.</p>
+  <label>Nueva contraseña</label><input type="password" id="rc-1" autocomplete="new-password"/>
+  <label>Repita la contraseña</label><input type="password" id="rc-2" autocomplete="new-password"/>
+  <div class="err" id="rc-err"></div>
+  <button class="btn green block" style="margin-top:10px" onclick="guardarClave()">Guardar contraseña</button>
+</div></div>
 <div id="visor" onclick="this.style.display='none'"><img id="visor-img" alt=""/></div>
 <div id="print-area" class="cmp"></div>
 <div id="toast"></div>
@@ -329,9 +338,25 @@ async function login() {
   if (error) $('login-err').textContent = 'Correo o contraseña incorrectos.';
 }
 const logout = () => sb.auth.signOut();
+async function olvido() {
+  const email = $('email').value.trim(), er = $('login-err');
+  if (!email) { er.style.color = '#c0392b'; er.textContent = 'Escriba su correo arriba y vuelva a tocar “¿Olvidó su contraseña?”.'; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  er.style.color = error ? '#c0392b' : '#27ae60';
+  er.textContent = error ? 'No se pudo enviar el correo: ' + error.message : 'Listo. Si el correo está registrado, le llegará un enlace para crear una nueva contraseña (revise también Spam).';
+}
+async function guardarClave() {
+  const a = $('rc-1').value, b = $('rc-2').value, er = $('rc-err');
+  if (a.length < 6) { er.textContent = 'Use al menos 6 caracteres.'; return; }
+  if (a !== b) { er.textContent = 'Las contraseñas no coinciden.'; return; }
+  const { error } = await sb.auth.updateUser({ password: a });
+  if (error) { er.textContent = 'No se pudo guardar: ' + error.message; return; }
+  $('recup').style.display = 'none'; $('rc-1').value = $('rc-2').value = ''; toast('✔ Contraseña actualizada');
+}
 ['email','password'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') login(); }));
-sb.auth.onAuthStateChange(async (_e, session) => {
+sb.auth.onAuthStateChange(async (evento, session) => {
   usuario = session?.user || null;
+  if (evento === 'PASSWORD_RECOVERY') $('recup').style.display = 'flex';
   if (usuario) {
     $('login').style.display = 'none'; $('app').style.display = 'block';
     perfilNombre = usuario.user_metadata?.nombre || usuario.email;
@@ -391,8 +416,7 @@ function pintarListas() {
       <label>Nombre completo</label><input type="text" value="${esc(p.nombre)}" oninput="personal[${i}].nombre=this.value;guardarBorrador()" autocomplete="off" autocapitalize="words" autocorrect="off"/>
       <label>RUT</label><input type="text" inputmode="text" placeholder="12.345.678-9" value="${esc(p.rut)}" id="rut-${i}" oninput="onRut(${i},this)" onblur="onRutBlur(${i})" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"/>
       <div class="hint" id="rut-h-${i}"></div>
-      <div class="row"><div><label>Empresa</label><input type="text" value="${esc(p.empresa)}" oninput="personal[${i}].empresa=this.value;guardarBorrador()" placeholder="${esc($('f-empresa').value)}"/></div>
-      <div><label>Cargo</label><input type="text" value="${esc(p.cargo)}" oninput="personal[${i}].cargo=this.value;guardarBorrador()"/></div></div>
+      <label>Cargo</label><input type="text" value="${esc(p.cargo)}" oninput="personal[${i}].cargo=this.value;guardarBorrador()" autocapitalize="sentences"/>
     </div>`).join('');
   $('lista-veh').innerHTML = vehiculos.map((v,i) => `
     <div class="item"><div class="n">VEHÍCULO ${i+1}</div><button class="x" onclick="vehiculos.splice(${i},1);pintarListas();guardarBorrador()">×</button>
@@ -431,7 +455,6 @@ function onRutBlur(i) {   // autocompleta con datos de ingresos anteriores del m
   const k = limpiarRut(personal[i].rut), c = conocidos.get(k);
   if (c) {
     if (!personal[i].nombre) personal[i].nombre = c.nombre;
-    if (!personal[i].empresa) personal[i].empresa = c.empresa;
     if (!personal[i].cargo) personal[i].cargo = c.cargo;
     pintarListas(); toast('Datos completados desde un ingreso anterior'); guardarBorrador();
   }

@@ -13,6 +13,7 @@
 <title>Pucará S.A. — Ingreso Patio 7000</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;overscroll-behavior-y:none;background:#e8f1fa;color:#222;-webkit-text-size-adjust:100%}
@@ -69,6 +70,16 @@ textarea{min-height:70px;resize:vertical}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:11px 18px;border-radius:22px;font-size:13.5px;z-index:99;max-width:90%;text-align:center}
 .resumen{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:#4a5b6c;margin:8px 2px}
 #print-area{display:none}
+.fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.fotos .f{position:relative;aspect-ratio:1/1;border-radius:9px;overflow:hidden;background:#e3ecf5}
+.fotos img{width:100%;height:100%;object-fit:cover;display:block}
+.fotos .f button{position:absolute;top:2px;right:2px;width:30px;height:30px;border:none;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1}
+.badge.b-geo{background:#e3f2fd;color:#1a73b8}
+#visor{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:120;align-items:center;justify-content:center}
+#visor img{max-width:100%;max-height:100%;object-fit:contain}
+#modal,#fin{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:16px}
+#fin .box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:360px;text-align:center}
+#fin h4{color:#27ae60;font-size:19px}#fin p{font-size:13.5px;color:#555;margin:6px 0 14px}#fin .btn{margin-top:8px}
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:16px}
 #modal .box{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:340px}
 #modal h4{color:#1a73b8;margin-bottom:4px}#modal p{font-size:13px;color:#555;margin-bottom:6px}
@@ -79,13 +90,13 @@ textarea{min-height:70px;resize:vertical}
   @page{size:letter;margin:12mm}
 }
 /* ── comprobante impreso ── */
-#print-area{font-family:Arial,sans-serif;font-size:10.5px;color:#222}
-#print-area table{width:100%;border-collapse:collapse}
-#print-area td,#print-area th{border:1px solid #8fa3b8;padding:5px 6px;vertical-align:middle}
-#print-area th{background:#eaf1f9;text-align:center}
-#print-area .barra{background:#1f87c9;color:#fff;font-weight:700;font-size:11px;padding:5px 7px;margin-top:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-#print-area .c{text-align:center}
-#print-area tr{page-break-inside:avoid}
+.cmp{font-family:Arial,sans-serif;font-size:10.5px;color:#222}
+.cmp table{width:100%;border-collapse:collapse}
+.cmp td,.cmp th{border:1px solid #8fa3b8;padding:5px 6px;vertical-align:middle}
+.cmp th{background:#eaf1f9;text-align:center}
+.cmp .barra{background:#1f87c9;color:#fff;font-weight:700;font-size:11px;padding:5px 7px;margin-top:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cmp .c{text-align:center}
+.cmp tr{page-break-inside:avoid}
 </style>
 </head>
 <body>
@@ -152,7 +163,19 @@ textarea{min-height:70px;resize:vertical}
     </div>
 
     <div class="card">
-      <h3>5. Autorización</h3>
+      <h3>5. Fotos (opcional)</h3>
+      <div class="row">
+        <button class="btn sec" onclick="$('f-cam').click()">📷 Tomar foto</button>
+        <button class="btn sec" onclick="$('f-gal').click()">🖼 Galería</button>
+      </div>
+      <input type="file" id="f-cam" accept="image/*" capture="environment" style="display:none" onchange="agregarFotos(this)"/>
+      <input type="file" id="f-gal" accept="image/*" multiple style="display:none" onchange="agregarFotos(this)"/>
+      <div class="fotos" id="lista-fotos"></div>
+      <div class="hint" id="fotos-h" style="color:#6b7c93">Hasta 8 fotos (vehículo, equipos, patente, etc.). Se comprimen solas.</div>
+    </div>
+
+    <div class="card">
+      <h3>6. Autorización</h3>
       <label>Autoriza (Pucará – Dueño de Área): nombre</label><input type="text" id="f-aut-n" autocapitalize="words" autocomplete="off"/>
       <label>Firma</label>
       <div class="firma" id="fz-aut"><canvas></canvas><div class="ph">Firme aquí con el dedo</div></div>
@@ -165,7 +188,7 @@ textarea{min-height:70px;resize:vertical}
     </div>
 
     <div class="card">
-      <h3>Observaciones</h3>
+      <h3>7. Observaciones</h3>
       <textarea id="f-obs"></textarea>
     </div>
 
@@ -198,7 +221,14 @@ textarea{min-height:70px;resize:vertical}
   <label>Hora de salida (hora de Chile)</label><input type="time" id="m-hora"/>
   <div class="row" style="margin-top:14px"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn orange" onclick="confirmarSalida()">Guardar salida</button></div>
 </div></div>
-<div id="print-area"></div>
+<div id="fin"><div class="box">
+  <h4>✔ Ingreso registrado</h4><p id="fin-txt"></p>
+  <button class="btn purple block" id="fin-pdf" onclick="finPdf()">📄 Descargar informe PDF</button>
+  <button class="btn block" id="fin-geo" onclick="finGeo()">✉️ Enviar a Geotecnia (respaldo)</button>
+  <button class="btn sec block" onclick="cerrarFin()">Cerrar</button>
+</div></div>
+<div id="visor" onclick="this.style.display='none'"><img id="visor-img" alt=""/></div>
+<div id="print-area" class="cmp"></div>
 <div id="toast"></div>
 
 <script>
@@ -217,6 +247,10 @@ let motivo = 'retiro_entrega';
 let editando = null;            // registro en edición
 let firmas = { aut: null, res: null };
 let registros = [], modo = 'hoy', conocidos = new Map();
+let fotos = [];                 // {path?, url, blob?, dataUrl?}  (nuevas llevan blob)
+const cache = new Map();
+const getReg = (id) => getReg(id) || cache.get(id);
+const BUCKET = 'ingreso-patio', MAX_FOTOS = 8;
 
 /* ───────── utilidades de fecha (hora de Chile) ───────── */
 const partes = (d) => {
@@ -298,6 +332,7 @@ function limpiarFormulario(confirmar) {
   const ahora = new Date(); $('f-fecha').value = diaISO(ahora); $('f-hora').value = horaHM(ahora);
   ['f-empresa','f-tel','f-motivo-otro','f-aut-n','f-res-n','f-obs'].forEach(id => $(id).value = '');
   motivo = 'retiro_entrega'; pintarMotivo();
+  fotos.forEach(f => f.blob && URL.revokeObjectURL(f.url)); fotos = []; pintarFotos();
   personal = [{nombre:'',rut:'',empresa:'',cargo:''}]; vehiculos = []; equipos = [];
   firmas = { aut: null, res: null }; dibujarFirma('aut'); dibujarFirma('res');
   pintarListas(); try { localStorage.removeItem(DRAFT); } catch {}
@@ -370,6 +405,48 @@ async function cargarConocidos() {
 }
 const usarPrimera = () => { if (personal[0]?.nombre) { $('f-res-n').value = personal[0].nombre; guardarBorrador(); } else toast('Primero escriba el nombre de la primera persona'); };
 
+/* ───────── fotos ───────── */
+function reducirImagen(fuente, max = 1280, q = 0.72) {   // File/Blob/URL → Blob JPEG reducido
+  return new Promise((ok, fail) => {
+    const url = typeof fuente === 'string' ? fuente : URL.createObjectURL(fuente), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth*k); c.height = Math.round(img.naturalHeight*k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height);
+      if (typeof fuente !== 'string') URL.revokeObjectURL(url);
+      c.toBlob(b => b ? ok(b) : fail(new Error('No se pudo procesar la imagen')), 'image/jpeg', q);
+    };
+    img.onerror = () => fail(new Error('No se pudo leer la imagen'));
+    img.src = url;
+  });
+}
+const blobADataUrl = (b) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(b); });
+async function agregarFotos(inp) {
+  const files = [...inp.files]; inp.value = '';
+  for (const f of files) {
+    if (fotos.length >= MAX_FOTOS) { toast(`Máximo ${MAX_FOTOS} fotos`); break; }
+    try { const b = await reducirImagen(f); fotos.push({ blob: b, url: URL.createObjectURL(b) }); pintarFotos(); }
+    catch (e) { toast('No se pudo cargar una foto: ' + e.message); }
+  }
+}
+function pintarFotos() {
+  $('lista-fotos').innerHTML = fotos.map((f,i) => `<div class="f"><img src="${f.url}" onclick="verFoto(${i})" alt="Foto ${i+1}"/><button onclick="quitarFoto(${i})">×</button></div>`).join('');
+  $('fotos-h').textContent = fotos.length ? `${fotos.length} de ${MAX_FOTOS} fotos` : `Hasta ${MAX_FOTOS} fotos (vehículo, equipos, patente, etc.). Se comprimen solas.`;
+}
+const quitarFoto = (i) => { const f = fotos[i]; if (f.blob) URL.revokeObjectURL(f.url); fotos.splice(i,1); pintarFotos(); };
+const verFoto = (i) => { $('visor-img').src = fotos[i].url; $('visor').style.display = 'flex'; };
+async function urlsFotos(r) {   // URLs firmadas (1 h) de las fotos guardadas de un registro
+  const paths = (r.fotos || []).map(f => f.path); if (!paths.length) return [];
+  const { data } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
+  return (data || []).map(d => d.signedUrl).filter(Boolean);
+}
+async function fotosParaInforme(r) {    // data URLs reducidas, listas para incrustar en el PDF
+  const out = [];
+  if (r._dataUrls) return r._dataUrls;
+  for (const u of await urlsFotos(r)) { try { out.push(await blobADataUrl(await reducirImagen(u, 900, 0.7))); } catch {} }
+  return out;
+}
+
 /* ───────── firma (canvas → trazos vectoriales, mismo formato que la app) ───────── */
 const fz = {};
 function initFirma(k) {
@@ -400,7 +477,8 @@ function dibujarFirma(k) {   // carga una firma guardada en el lienzo (borrador 
 function limpiarFirma(k) { firmas[k] = null; dibujarFirma(k); guardarBorrador(); }
 const parseFirma = (f) => { try { const o = typeof f === 'string' ? JSON.parse(f) : f; return o && Array.isArray(o.paths) && o.paths.length && o.w > 0 ? o : null; } catch { return null; } };
 const firmaSvg = (f, alto) => { const o = parseFirma(f); if (!o) return '<i style="color:#9aa7b4;font-size:11px">Sin firma</i>';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${o.w} ${o.h}" preserveAspectRatio="xMidYMid meet" style="height:${alto}px;width:auto;max-width:100%;display:block">${o.paths.map(d => `<path d="${d}" stroke="#1a3a5c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`; };
+  const w = Math.round(alto * o.w / o.h);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${alto}" viewBox="0 0 ${o.w} ${o.h}" preserveAspectRatio="xMidYMid meet" style="height:${alto}px;width:${w}px;max-width:100%;display:block">${o.paths.map(d => `<path d="${d}" stroke="#1a3a5c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`; };
 
 /* ───────── guardar ───────── */
 async function siguienteNumero(dia) {
@@ -423,23 +501,39 @@ async function guardar() {
   $('btn-guardar').disabled = true; $('btn-guardar').textContent = 'Guardando…';
   try {
     const ahora = new Date().toISOString();
+    const id0 = editando?.id || `ip-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+    // fotos: sube las nuevas y conserva las ya guardadas
+    const fotosReg = [];
+    for (const [i, f] of fotos.entries()) {
+      if (f.path) { fotosReg.push({ path: f.path }); continue; }
+      const path = `${id0}/${Date.now()}-${i+1}.jpg`;
+      const up = await sb.storage.from(BUCKET).upload(path, f.blob, { contentType: 'image/jpeg', upsert: false });
+      if (up.error) throw new Error('Foto ' + (i+1) + ': ' + up.error.message);
+      fotosReg.push({ path });
+    }
     const fechaIso = chileAISO(f.fecha, f.hora);
     const reg = {
-      id: editando?.id || `ip-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+      id: id0,
       numero: editando?.numero || await siguienteNumero(f.fecha),
       fecha_ingreso: fechaIso, hora_salida: editando?.hora_salida || null,
       empresa: f.empresa.trim(), telefono: f.tel.trim(), motivo, motivo_otro: motivo === 'otro' ? f.motivoOtro.trim() : '',
       vehiculos: vehiculos.filter(v => v.tipo || v.patente || v.conductor), equipos: equipos.filter(e => e.descripcion || e.codigo),
       autoriza_nombre: f.autN.trim(), autoriza_firma: parseFirma(firmas.aut) ? firmas.aut : '',
       responsable_nombre: f.resN.trim(), responsable_firma: parseFirma(firmas.res) ? firmas.res : '',
-      observaciones: f.obs.trim(),
+      observaciones: f.obs.trim(), fotos: fotosReg, enviado_geotecnia: editando?.enviado_geotecnia || null,
       usuario_id: editando?.usuario_id || usuario.id, usuario_nombre: editando?.usuario_nombre || perfilNombre,
       creado: editando?.creado || ahora, actualizado: ahora,
     };
     let e = (await sb.from('ingresos_patio').upsert(reg)).error; if (e) throw e;
     e = (await sb.from('ingresos_patio_personal').delete().eq('ingreso_id', reg.id)).error; if (e) throw e;
     e = (await sb.from('ingresos_patio_personal').insert(pers.map((p,i) => ({ ingreso_id: reg.id, orden: i+1, nombre: p.nombre.trim(), rut: p.rut || '', empresa: (p.empresa || reg.empresa).trim(), cargo: p.cargo || '' })))).error; if (e) throw e;
-    const num = reg.numero; limpiarFormulario(false); toast(`✔ Guardado: ${num}`); verTab('hist'); cargarConocidos();
+    // borra del bucket las fotos que se quitaron al editar
+    const quitadas = (editando?.fotos || []).map(x => x.path).filter(pth => !fotosReg.some(x => x.path === pth));
+    if (quitadas.length) sb.storage.from(BUCKET).remove(quitadas).catch(() => {});
+    const completo = { ...reg, personal: pers.map((p,i) => ({ orden: i+1, nombre: p.nombre.trim(), rut: p.rut || '', empresa: (p.empresa || reg.empresa).trim(), cargo: p.cargo || '' })),
+      _dataUrls: await Promise.all(fotos.map(f => f.blob ? blobADataUrl(f.blob) : null)).then(a => a.every(Boolean) ? a : undefined) };
+    cache.set(reg.id, completo);
+    limpiarFormulario(false); cargarConocidos(); mostrarFin(completo);
   } catch (err) {
     alert('No se pudo guardar: ' + (err.message || err) + '\n\nSus datos siguen en el formulario. Revise la conexión e intente de nuevo.');
   } finally { $('btn-guardar').disabled = false; $('btn-guardar').textContent = editando ? '✔ Guardar cambios' : '✔ Guardar ingreso'; }
@@ -463,6 +557,7 @@ async function cargarHist() {
     }
     const { data, error } = await q; if (error) throw error;
     registros = (data||[]).map(r => ({ ...r, personal: (r.personal||[]).sort((a,b) => a.orden-b.orden) }));
+    registros.forEach(r => cache.set(r.id, r));
     const { count } = await sb.from('ingresos_patio').select('id',{count:'exact',head:true}).is('hora_salida',null);
     $('fl-patio').textContent = `En patio (${count ?? 0})`;
     $('h-estado').textContent = 'Actualizado ' + horaHM(new Date());
@@ -480,8 +575,8 @@ function renderHist() {
   $('h-lista').innerHTML = l.length ? l.map(r => {
     const veh = (r.vehiculos||[]).map(v => [v.tipo,v.patente].filter(Boolean).join(' ')).join(' · ');
     return `<div class="card reg" id="r-${r.id}">
-      <div onclick="document.getElementById('r-${r.id}').classList.toggle('open')">
-      <h4><span>${esc(r.numero)}</span><span class="badge ${r.hora_salida?'b-out':'b-in'}">${r.hora_salida?'Salió '+horaHM(r.hora_salida):'EN PATIO'}</span></h4>
+      <div onclick="abrirReg('${r.id}')">
+      <h4><span>${esc(r.numero)}${(r.fotos||[]).length?' 📷'+r.fotos.length:''}</span><span class="badge ${r.hora_salida?'b-out':'b-in'}">${r.hora_salida?'Salió '+horaHM(r.hora_salida):'EN PATIO'}</span></h4>
       <p><b>${esc(r.empresa)}</b></p>
       <p>🕒 ${fechaDMY(r.fecha_ingreso)} · ingreso ${horaHM(r.fecha_ingreso)} · ${esc(motivoTxt(r))}</p>
       <p>👥 ${r.personal.length} persona${r.personal.length!==1?'s':''}: ${esc(r.personal.map(p => p.nombre).join(', '))}</p>
@@ -492,25 +587,28 @@ function renderHist() {
         ${r.telefono?`<p>📞 ${esc(r.telefono)}</p>`:''}
         <div class="firmas"><div>Autoriza (Pucará)${firmaSvg(r.autoriza_firma,50)}<b>${esc(r.autoriza_nombre||'—')}</b></div><div>Responsable del grupo${firmaSvg(r.responsable_firma,50)}<b>${esc(r.responsable_nombre||'—')}</b></div></div>
         ${r.observaciones?`<p>Obs.: ${esc(r.observaciones)}</p>`:''}
+        ${(r.fotos||[]).length?`<div class="fotos" id="ph-${r.id}"><p style="grid-column:1/-1">Cargando fotos…</p></div>`:''}
+        ${r.enviado_geotecnia?`<p><span class="badge b-geo">✉ Enviado a Geotecnia ${fechaDMY(r.enviado_geotecnia)} ${horaHM(r.enviado_geotecnia)}</span></p>`:''}
         <p style="color:#9aa7b4;font-size:11.5px;margin-top:8px">Registrado por ${esc(r.usuario_nombre||'—')} · ${fechaDMY(r.creado)} ${horaHM(r.creado)}</p>
       </div>
       <div class="acc">
         ${r.hora_salida?'':`<button class="btn orange sm" onclick="marcarSalida('${r.id}')">🚪 Marcar salida</button>`}
         <button class="btn sm" onclick="editar('${r.id}')">✏️ Editar</button>
-        <button class="btn purple sm" onclick="imprimir('${r.id}')">📄 PDF</button>
+        <button class="btn purple sm" onclick="descargarPDF('${r.id}')">📄 PDF</button>
+        <button class="btn sm" onclick="enviarGeo('${r.id}')">✉️ Geotecnia</button>
         ${r.usuario_id===usuario?.id?`<button class="btn red sm" onclick="eliminar('${r.id}')">🗑</button>`:''}
       </div></div>`;
   }).join('') : '<p style="text-align:center;color:#8a99a8;margin-top:40px">Sin ingresos en este período</p>';
 }
 let salidaId = null;
 function marcarSalida(id) {
-  const r = registros.find(x => x.id === id); salidaId = id;
+  const r = getReg(id); salidaId = id;
   $('m-txt').textContent = `${r.numero} · ${r.empresa}`; $('m-hora').value = horaHM(new Date());
   $('modal').style.display = 'flex';
 }
 const cerrarModal = () => { $('modal').style.display = 'none'; salidaId = null; };
 async function confirmarSalida() {
-  const r = registros.find(x => x.id === salidaId); const hm = $('m-hora').value;
+  const r = getReg(salidaId); const hm = $('m-hora').value;
   if (!r || !hm) return toast('Indique la hora de salida');
   let iso = chileAISO(diaISO(r.fecha_ingreso), hm);
   if (new Date(iso) < new Date(r.fecha_ingreso)) iso = new Date(new Date(iso).getTime() + 86400e3).toISOString();   // salió pasada la medianoche
@@ -520,14 +618,14 @@ async function confirmarSalida() {
   toast('✔ Salida registrada'); cargarHist();
 }
 async function eliminar(id) {
-  const r = registros.find(x => x.id === id);
+  const r = getReg(id);
   if (!confirm(`¿Eliminar ${r.numero}? Se borra de la base de datos y no se puede deshacer.`)) return;
   const { error, count } = await sb.from('ingresos_patio').delete({count:'exact'}).eq('id', id);
   if (error || !count) return alert('No se pudo eliminar (solo puede hacerlo quien registró el ingreso).');
   toast('Eliminado'); cargarHist();
 }
 function editar(id) {
-  const r = registros.find(x => x.id === id); editando = r;
+  const r = getReg(id); editando = r;
   $('f-fecha').value = diaISO(r.fecha_ingreso); $('f-hora').value = horaHM(r.fecha_ingreso);
   $('f-empresa').value = r.empresa; $('f-tel').value = r.telefono; $('f-motivo-otro').value = r.motivo_otro || '';
   $('f-aut-n').value = r.autoriza_nombre; $('f-res-n').value = r.responsable_nombre; $('f-obs').value = r.observaciones;
@@ -535,13 +633,15 @@ function editar(id) {
   personal = r.personal.map(p => ({ nombre: p.nombre, rut: p.rut, empresa: p.empresa, cargo: p.cargo })); if (!personal.length) personal = [{nombre:'',rut:'',empresa:'',cargo:''}];
   vehiculos = JSON.parse(JSON.stringify(r.vehiculos||[])); equipos = JSON.parse(JSON.stringify(r.equipos||[]));
   firmas = { aut: r.autoriza_firma || null, res: r.responsable_firma || null }; dibujarFirma('aut'); dibujarFirma('res');
+  fotos.forEach(f => f.blob && URL.revokeObjectURL(f.url)); fotos = []; pintarFotos();
+  urlsFotos(r).then(urls => { fotos = (r.fotos||[]).map((f,i) => ({ path: f.path, url: urls[i] })).filter(f => f.url); pintarFotos(); });
   pintarListas(); $('edit-num').textContent = r.numero; $('aviso-edit').style.display = ''; $('btn-guardar').textContent = '✔ Guardar cambios';
   verTab('nuevo');
 }
 function cancelarEdicion() { editando = null; limpiarFormulario(false); }
 
 /* ───────── PDF (formato del comprobante en papel) ───────── */
-function comprobanteHtml(r) {
+function comprobanteHtml(r, fotosData = []) {
   const fp = r.personal.map((p,i) => `<tr><td class="c">${i+1}</td><td>${esc(p.nombre)}</td><td>${esc(p.rut)}</td><td>${esc(p.empresa)}</td><td>${esc(p.cargo)}</td></tr>`).join('');
   const fv = (r.vehiculos||[]).map(v => `<tr><td>${esc(v.tipo)}</td><td>${esc(v.patente)}</td><td>${esc(v.conductor)}</td></tr>`).join('') || '<tr><td>&nbsp;</td><td></td><td></td></tr>';
   const fe = (r.equipos||[]).map((e,i) => `<tr><td class="c">${i+1}</td><td>${esc(e.descripcion)}</td><td>${esc(e.codigo)}</td><td class="c">${esc(e.cantidad)}</td><td>${esc(e.observacion)}</td></tr>`).join('') || '<tr><td class="c">1</td><td>&nbsp;</td><td></td><td></td><td></td></tr>';
@@ -561,6 +661,7 @@ function comprobanteHtml(r) {
     <table><tr><th>Tipo de vehículo / equipo</th><th style="width:25%">Patente / N° interno</th><th style="width:30%">Conductor</th></tr>${fv}</table>
     <div class="barra">4. EQUIPOS / HERRAMIENTAS QUE SE RETIRAN</div>
     <table><tr><th style="width:5%">N°</th><th>Descripción</th><th style="width:22%">Código / N° de serie</th><th style="width:9%">Cant.</th><th style="width:22%">Observación</th></tr>${fe}</table>
+    ${fotosData.length ? `<div class="barra">REGISTRO FOTOGRÁFICO</div><table>${Array.from({length: Math.ceil(fotosData.length/2)}, (_,k) => `<tr>${[0,1].map(j => { const u = fotosData[k*2+j]; return `<td class="fotoitem c" style="width:50%;height:180px">${u ? `<img src="${u}" style="max-width:100%;max-height:170px;object-fit:contain"/>` : ''}</td>`; }).join('')}</tr>`).join('')}</table>` : ''}
     <div class="barra">5. AUTORIZACIÓN</div>
     <table><tr><th style="width:50%">Autoriza (Pucará – Dueño de Área)</th><th>Responsable del grupo que ingresa</th></tr>
     <tr><td><b>Nombre:</b> ${esc(r.autoriza_nombre)}</td><td><b>Nombre:</b> ${esc(r.responsable_nombre)}</td></tr>
@@ -568,8 +669,79 @@ function comprobanteHtml(r) {
     <table style="margin-top:10px"><tr><td style="height:60px;vertical-align:top"><b>Observaciones:</b> ${esc(r.observaciones)}</td></tr></table>
     <p style="margin-top:12px;font-size:8.5px;color:#777;text-align:center">Comprobante digital · Registrado por ${esc(r.usuario_nombre||'—')} el ${fechaDMY(r.creado)} ${horaHM(r.creado)} · Emitido el ${fechaDMY(new Date())} ${horaHM(new Date())}</p>`;
 }
+async function abrirReg(id) {
+  const el = $('r-'+id); el.classList.toggle('open');
+  const r = getReg(id), box = $('ph-'+id);
+  if (el.classList.contains('open') && box && !box.dataset.ok) {
+    box.dataset.ok = '1';
+    const urls = await urlsFotos(r);
+    box.innerHTML = urls.map(u => `<div class="f"><img loading="lazy" src="${u}" onclick="document.getElementById('visor-img').src=this.src;document.getElementById('visor').style.display='flex'"/></div>`).join('') || '<p style="grid-column:1/-1;color:#9aa7b4">No se pudieron cargar las fotos</p>';
+  }
+}
+/* PDF real (archivo) con el comprobante + fotos */
+async function generarPdf(r) {
+  const fs = await fotosParaInforme(r);
+  const html = comprobanteHtml(r, fs);
+  const cont = document.createElement('div'); cont.className = 'cmp'; cont.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;padding:0';
+  cont.innerHTML = html; document.body.appendChild(cont);
+  try {
+    if (typeof html2pdf === 'undefined') throw new Error('Generador de PDF no disponible (sin conexión)');
+    const pdf = await html2pdf().set({ margin: [8,8,8,8], image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
+      jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait', compress: true }, pagebreak: { mode: ['css','legacy'], avoid: ['tr','.fotoitem','.barra'] } }).from(cont).toPdf().get('pdf');
+    const blob = pdf.output('blob'), nombre = `Comprobante_IngresoPatio_${r.numero}.pdf`;
+    const base64 = (pdf.output('datauristring').split('base64,')[1]) || '';
+    return { blob, nombre, base64 };
+  } finally { cont.remove(); }
+}
+function bajarBlob(blob, nombre) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+async function descargarPDF(id) {
+  const r = getReg(id); toast('Generando PDF…');
+  try { const { blob, nombre } = await generarPdf(r); bajarBlob(blob, nombre); }
+  catch (e) { if (confirm('No se pudo generar el PDF (' + (e.message||e) + ').\n¿Abrir la vista para imprimir/guardar como PDF?')) imprimir(id); }
+}
+const GEOTECNIA = { nombre: 'Monitoreo Geotécnia QB', email: 'monitoreo.geotecniaqb@outlook.com' };
+async function enviarGeo(id) {
+  const r = getReg(id);
+  if (!confirm(`¿Enviar el informe de ${r.numero} (con ${(r.fotos||[]).length} foto(s)) a ${GEOTECNIA.nombre}?`)) return;
+  toast('Generando y enviando informe…');
+  try {
+    const { nombre, base64 } = await generarPdf(r);
+    const asunto = `Ingreso Patio 7000 — ${r.numero} — ${r.empresa} (respaldo)`;
+    const htmlCuerpo = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6;max-width:640px">
+      <p>Estimados,</p><p>Se adjunta el <b>Comprobante de Ingreso Patio 7000</b> como respaldo del registro en línea.</p>
+      <table cellpadding="6" style="border-collapse:collapse;font-size:13px">
+      <tr><td><b>N° comprobante</b></td><td>${esc(r.numero)}</td></tr>
+      <tr><td><b>Fecha / hora ingreso</b></td><td>${fechaDMY(r.fecha_ingreso)} ${horaHM(r.fecha_ingreso)}</td></tr>
+      <tr><td><b>Salida</b></td><td>${r.hora_salida ? fechaDMY(r.hora_salida)+' '+horaHM(r.hora_salida) : 'En patio'}</td></tr>
+      <tr><td><b>Empresa</b></td><td>${esc(r.empresa)}</td></tr>
+      <tr><td><b>Motivo</b></td><td>${esc(motivoTxt(r))}</td></tr>
+      <tr><td><b>Personal</b></td><td>${esc(r.personal.map(p => p.nombre).join(', '))}</td></tr>
+      <tr><td><b>Fotos</b></td><td>${(r.fotos||[]).length}</td></tr>
+      <tr><td><b>Registrado por</b></td><td>${esc(r.usuario_nombre||'—')}</td></tr></table>
+      <p style="margin-top:14px">Saludos,<br><b>Sistema de monitoreo — Pucará S.A.</b><br><span style="font-size:12px;color:#555">Servicio de Saneamiento de Taludes, Quebradas y Desagüe Mina · RN-2003 · Faena Quebrada Blanca</span></p></div>`;
+    const { error } = await sb.functions.invoke('send-report-email', { body: { destinatarios: [GEOTECNIA.email], asunto, htmlCuerpo, adjuntos: [{ nombre, base64, tipo: 'application/pdf' }] } });
+    if (error) throw error;
+    const ts = new Date().toISOString();
+    await sb.from('ingresos_patio').update({ enviado_geotecnia: ts }).eq('id', r.id);
+    r.enviado_geotecnia = ts; toast('✔ Informe enviado a Geotecnia'); if ($('p-hist').style.display !== 'none') renderHist();
+    return true;
+  } catch (e) { alert('No se pudo enviar el informe: ' + (e.message || e) + '\n\nPuede descargar el PDF y enviarlo manualmente.'); return false; }
+}
+/* resultado después de guardar */
+let finId = null;
+function mostrarFin(r) {
+  finId = r.id; $('fin-txt').textContent = `${r.numero} · ${r.empresa} · ${r.personal.length} persona(s)${(r.fotos||[]).length ? ' · ' + r.fotos.length + ' foto(s)' : ''}. Ya está en la base de datos en línea.`;
+  $('fin').style.display = 'flex'; verTab('hist');
+}
+const cerrarFin = () => { $('fin').style.display = 'none'; finId = null; };
+async function finPdf() { const id = finId; await descargarPDF(id); }
+async function finGeo() { const id = finId; if (await enviarGeo(id)) cerrarFin(); }
+
 function imprimir(id) {
-  const r = registros.find(x => x.id === id), cuerpo = comprobanteHtml(r);
+  const r = getReg(id), cuerpo = comprobanteHtml(r);
   const css = document.querySelector('style').textContent.split('/* ── comprobante impreso ── */')[1];
   const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comprobante_${esc(r.numero)}</title>
 <style>body{margin:0;padding:10px;font-family:Arial,sans-serif;font-size:10.5px;color:#222}.bar{position:sticky;top:0;background:#1a73b8;margin:-10px -10px 10px;padding:10px;display:flex;gap:8px;align-items:center;color:#fff;font-size:13px}

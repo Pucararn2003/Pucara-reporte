@@ -90,8 +90,9 @@ textarea{min-height:70px;resize:vertical}
 .badge.b-geo{background:#e3f2fd;color:#1a73b8}
 #visor{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:120;align-items:center;justify-content:center}
 #visor img{max-width:100%;max-height:100%;object-fit:contain}
-#modal,#fin,#xl,#recup{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:16px}
-#recup .box,#xl .box,#fin .box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:360px;text-align:center}
+#modal,#fin,#xl,#recup,#ocupado,#pdfok{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:16px}
+#ocupado .box,#pdfok .box,#recup .box,#xl .box,#fin .box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:360px;text-align:center}
+.spin{width:38px;height:38px;border:4px solid #d6e6f4;border-top-color:#1a73b8;border-radius:50%;margin:0 auto;animation:giro 1s linear infinite}@keyframes giro{to{transform:rotate(360deg)}}
 #recup h4{color:#1a73b8;font-size:18px}#recup p{font-size:13px;color:#555;margin:6px 0 4px}#recup .box{text-align:left}
 #xl h4{color:#1d6f42;font-size:18px}#xl p{font-size:13px;color:#555;margin:6px 0 4px}#xl .box{text-align:left}
 #fin h4{color:#27ae60;font-size:19px}#fin p{font-size:13.5px;color:#555;margin:6px 0 14px}#fin .btn{margin-top:8px}
@@ -112,6 +113,7 @@ textarea{min-height:70px;resize:vertical}
 .cmp .barra{background:#1f87c9;color:#fff;font-weight:700;font-size:11px;padding:5px 7px;margin-top:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .cmp .c{text-align:center}
 .cmp tr{page-break-inside:avoid}
+.cmp .sec{padding-top:10px}.cmp .sec .barra{margin-top:0}
 </style>
 </head>
 <body>
@@ -265,6 +267,12 @@ textarea{min-height:70px;resize:vertical}
   <label>Repita la contraseña</label><input type="password" id="rc-2" autocomplete="new-password"/>
   <div class="err" id="rc-err"></div>
   <button class="btn green block" style="margin-top:10px" onclick="guardarClave()">Guardar contraseña</button>
+</div></div>
+<div id="ocupado"><div class="box" style="text-align:center"><div class="spin"></div><p id="ocupado-txt" style="margin-top:12px;color:#33475b;font-size:14px"></p></div></div>
+<div id="pdfok"><div class="box" style="text-align:center">
+  <h4 style="color:#27ae60;font-size:19px">✔ PDF listo</h4><p id="pdf-nombre" style="font-size:12px;color:#6b7c93;margin:6px 0 14px;word-break:break-all"></p>
+  <button class="btn purple block" onclick="abrirPdfListo()">📄 Abrir / Guardar / Compartir</button>
+  <button class="btn sec block" style="margin-top:8px" onclick="cerrarPdfOk()">Cerrar</button>
 </div></div>
 <div id="visor" onclick="this.style.display='none'"><img id="visor-img" alt=""/></div>
 <div id="print-area" class="cmp"></div>
@@ -736,27 +744,28 @@ function comprobanteHtml(r, fotosData = [], fotosGen = []) {
   const fe = (r.equipos||[]).map((e,k) => `<tr><td class="c">${k+1}</td><td class="c" style="font-weight:700;color:${e.movimiento==='ingresa'?'#27ae60':'#e67e22'}">${e.movimiento==='ingresa'?'INGRESA':'SALE'}</td><td>${esc(e.descripcion)}</td><td>${esc(e.codigo)}</td><td class="c">${esc(e.cantidad)}</td><td>${esc(e.observacion)}</td><td class="c fotoitem" style="width:84px">${fotosData[k] ? `<img src="${fotosData[k]}" style="width:76px;height:76px;object-fit:cover"/>` : ''}</td></tr>`).join('') || '<tr><td class="c">1</td><td></td><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
   const ck = (id,t) => `<span style="font-size:13px">${r.motivo===id?'&#9746;':'&#9744;'}</span> ${t}`;
   const sal = r.hora_salida ? (fechaDMY(r.hora_salida)!==fechaDMY(r.fecha_ingreso)?fechaDMY(r.hora_salida)+' ':'')+horaHM(r.hora_salida) : '—';
-  return `<table><tr><td style="width:24%;text-align:center"><img src="${LOGO_PUCARA}" style="height:60px"/></td>
+  return `<div class="keep"><table><tr><td style="width:24%;text-align:center"><img src="${LOGO_PUCARA}" style="height:60px"/></td>
     <td style="width:52%;text-align:center"><div style="font-size:16px;font-weight:800">COMPROBANTE DE INGRESO</div><div style="font-size:15px;font-weight:800;color:#1a73b8">PATIO 7000</div><div style="font-size:9px;color:#555">Área a cargo de Pucará S.A. · Contrato QB-108-2024</div></td>
     <td style="width:24%;text-align:center"><img src="${LOGO_TECK}" style="height:42px"/></td></tr></table>
     <p style="margin:8px 0 0;font-size:12px"><b>N° Comprobante:</b> ${esc(r.numero)} &nbsp; <b style="color:${r.hora_salida?'#27ae60':'#e67e22'}">${r.hora_salida?'Salió':'EN PATIO'}</b></p>
-    <div class="barra">1. DATOS DEL INGRESO</div>
+    </div>
+    <div class="sec"><div class="barra">1. DATOS DEL INGRESO</div>
     <table><tr><td><b>Fecha:</b> ${fechaDMY(r.fecha_ingreso)}</td><td><b>Hora ingreso:</b> ${horaHM(r.fecha_ingreso)}</td><td><b>Hora salida:</b> ${sal}</td></tr>
     <tr><td colspan="2"><b>Empresa:</b> ${esc(r.empresa)}</td><td><b>Teléfono / radio:</b> ${esc(r.telefono)}</td></tr>
-    <tr><td colspan="3"><b>Motivo:</b> &nbsp; ${ck('retiro_entrega','Retiro / entrega de materiales')} &nbsp; ${ck('trabajo','Trabajo en el área')} &nbsp; ${ck('visita','Visita / inspección')} &nbsp; ${ck('otro','Otro')}${r.motivo==='otro'&&r.motivo_otro?': <u>'+esc(r.motivo_otro)+'</u>':''}</td></tr></table>
-    <div class="barra">2. PERSONAL QUE INGRESA</div>
-    <table><tr><th style="width:5%">N°</th><th>Nombre completo</th><th style="width:17%">RUT</th><th style="width:22%">Empresa</th><th style="width:20%">Cargo</th></tr>${fp}</table>
-    <div class="barra">3. VEHÍCULO / EQUIPO (si aplica)</div>
-    <table><tr><th>Tipo de vehículo / equipo</th><th style="width:25%">Patente / N° interno</th><th style="width:30%">Conductor</th></tr>${fv}</table>
-    <div class="barra">4. INSUMOS / EQUIPOS QUE INGRESAN O SALEN</div>
-    <table><tr><th style="width:4%">N°</th><th style="width:9%">Mov.</th><th>Descripción</th><th style="width:15%">Código / serie</th><th style="width:7%">Cant.</th><th style="width:17%">Observación</th><th style="width:84px">Foto</th></tr>${fe}</table>
-    ${fotosGen.length ? `<div class="barra">FOTO GENERAL</div><table>${Array.from({length: Math.ceil(fotosGen.length/2)}, (_,k) => `<tr>${[0,1].map(j => { const u = fotosGen[k*2+j]; return `<td class="c" style="width:50%;height:190px">${u ? `<img src="${u}" style="max-width:100%;max-height:180px;object-fit:contain"/>` : ''}</td>`; }).join('')}</tr>`).join('')}</table>` : ''}
-    <div class="barra">5. AUTORIZACIÓN</div>
+    <tr><td colspan="3"><b>Motivo:</b> &nbsp; ${ck('retiro_entrega','Retiro / entrega de materiales')} &nbsp; ${ck('trabajo','Trabajo en el área')} &nbsp; ${ck('visita','Visita / inspección')} &nbsp; ${ck('otro','Otro')}${r.motivo==='otro'&&r.motivo_otro?': <u>'+esc(r.motivo_otro)+'</u>':''}</td></tr></table></div>
+    <div class="sec"><div class="barra">2. PERSONAL QUE INGRESA</div>
+    <table><tr><th style="width:5%">N°</th><th>Nombre completo</th><th style="width:17%">RUT</th><th style="width:22%">Empresa</th><th style="width:20%">Cargo</th></tr>${fp}</table></div>
+    <div class="sec"><div class="barra">3. VEHÍCULO / EQUIPO (si aplica)</div>
+    <table><tr><th>Tipo de vehículo / equipo</th><th style="width:25%">Patente / N° interno</th><th style="width:30%">Conductor</th></tr>${fv}</table></div>
+    <div class="sec"><div class="barra">4. INSUMOS / EQUIPOS QUE INGRESAN O SALEN</div>
+    <table><tr><th style="width:4%">N°</th><th style="width:9%">Mov.</th><th>Descripción</th><th style="width:15%">Código / serie</th><th style="width:7%">Cant.</th><th style="width:17%">Observación</th><th style="width:84px">Foto</th></tr>${fe}</table></div>
+    ${fotosGen.length ? `<div class="sec"><div class="barra">FOTO GENERAL</div><table>${Array.from({length: Math.ceil(fotosGen.length/2)}, (_,k) => `<tr>${[0,1].map(j => { const u = fotosGen[k*2+j]; return `<td class="c" style="width:50%;height:190px">${u ? `<img src="${u}" style="max-width:100%;max-height:180px;object-fit:contain"/>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>` : ''}
+    <div class="sec"><div class="barra">5. AUTORIZACIÓN</div>
     <table><tr><th style="width:50%">Autoriza (Pucará – Dueño de Área)</th><th>Responsable del grupo que ingresa</th></tr>
     <tr><td><b>Nombre:</b> ${esc(r.autoriza_nombre)}</td><td><b>Nombre:</b> ${esc(r.responsable_nombre)}</td></tr>
-    <tr><td style="height:62px"><b>Firma:</b> ${firmaSvg(r.autoriza_firma,54)}</td><td><b>Firma:</b> ${firmaSvg(r.responsable_firma,54)}</td></tr></table>
-    <table style="margin-top:10px"><tr><td style="height:60px;vertical-align:top"><b>Observaciones:</b> ${esc(r.observaciones)}</td></tr></table>
-    <p style="margin-top:12px;font-size:8.5px;color:#777;text-align:center">Comprobante digital · Registrado por ${esc(r.usuario_nombre||'—')} el ${fechaDMY(r.creado)} ${horaHM(r.creado)} · Emitido el ${fechaDMY(new Date())} ${horaHM(new Date())}</p>`;
+    <tr><td style="height:62px"><b>Firma:</b> ${firmaSvg(r.autoriza_firma,54)}</td><td><b>Firma:</b> ${firmaSvg(r.responsable_firma,54)}</td></tr></table></div>
+    <div class="keep"><table style="margin-top:10px"><tr><td style="height:60px;vertical-align:top"><b>Observaciones:</b> ${esc(r.observaciones)}</td></tr></table></div>
+    <p class="pie" style="margin-top:12px;font-size:8.5px;color:#777;text-align:center">Comprobante digital · Registrado por ${esc(r.usuario_nombre||'—')} el ${fechaDMY(r.creado)} ${horaHM(r.creado)} · Emitido el ${fechaDMY(new Date())} ${horaHM(new Date())}</p>`;
 }
 async function abrirReg(id) {
   const el = $('r-'+id); el.classList.toggle('open');
@@ -776,7 +785,7 @@ async function generarPdf(r) {
   try {
     if (typeof html2pdf === 'undefined') throw new Error('Generador de PDF no disponible (sin conexión)');
     const pdf = await html2pdf().set({ margin: [8,8,8,8], image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
-      jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait', compress: true }, pagebreak: { mode: ['css','legacy'], avoid: ['tr','.barra'] } }).from(cont).toPdf().get('pdf');
+      jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait', compress: true }, pagebreak: { mode: ['css','legacy'], avoid: ['.sec','.keep','.pie','tr'] } }).from(cont).toPdf().get('pdf');
     if (pdf.output('blob').size < 8000) throw new Error('El PDF salió vacío');
     const blob = pdf.output('blob'), nombre = `Comprobante_IngresoPatio_${r.numero}.pdf`;
     const base64 = (pdf.output('datauristring').split('base64,')[1]) || '';
@@ -784,20 +793,27 @@ async function generarPdf(r) {
   } finally { cont.remove(); }
 }
 const esIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-function bajarBlob(blob, nombre, ventana) {
-  const url = URL.createObjectURL(blob);
-  if (ventana && !ventana.closed) { ventana.location.href = url; setTimeout(() => URL.revokeObjectURL(url), 120000); return; }   // iPhone: se abre en el visor de PDF (ahi: Compartir > Guardar en Archivos)
-  const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
-}
+let pdfListo = null;   // { blob, nombre, url }
+function ocupado(txt) { $('ocupado-txt').textContent = txt; $('ocupado').style.display = txt ? 'flex' : 'none'; }
 async function descargarPDF(id) {
-  // iPhone/iPad bloquean descargas y ventanas abiertas despues de un proceso largo: se abre la ventana YA (con el toque) y luego se le carga el PDF
-  const v = esIOS ? window.open('', '_blank') : null;
-  if (v) v.document.write('<meta name="viewport" content="width=device-width"><body style="font-family:-apple-system,Arial;text-align:center;padding:40px;color:#1a73b8"><h3>Generando el informe PDF…</h3><p>Un momento por favor.</p></body>');
-  const r = getReg(id); toast('Generando PDF…');
-  try { const { blob, nombre } = await generarPdf(r); bajarBlob(blob, nombre, v); toast('✔ PDF listo'); }
-  catch (e) { if (v) v.close(); if (confirm('No se pudo generar el PDF (' + (e.message||e) + ').\n¿Abrir la vista para imprimir/guardar como PDF?')) imprimir(id); }
+  const r = getReg(id); ocupado('Generando el informe PDF…');
+  try {
+    const { blob, nombre } = await generarPdf(r);
+    if (pdfListo?.url) URL.revokeObjectURL(pdfListo.url);
+    pdfListo = { blob, nombre, url: URL.createObjectURL(blob) };
+    ocupado(''); $('pdf-nombre').textContent = nombre; $('pdfok').style.display = 'flex';
+  } catch (e) { ocupado(''); if (confirm('No se pudo generar el PDF (' + (e.message||e) + ').'+String.fromCharCode(10)+'¿Abrir la vista para imprimir/guardar como PDF?')) imprimir(id); }
 }
+async function abrirPdfListo() {   // se ejecuta con un toque del usuario: iPhone y Android lo permiten
+  if (!pdfListo) return;
+  const { blob, nombre, url } = pdfListo, file = new File([blob], nombre, { type: 'application/pdf' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: nombre }); return; }   // hoja de compartir: Guardar en Archivos, WhatsApp, imprimir…
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  if (esIOS) { window.open(url, '_blank'); return; }
+  const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 2000);
+}
+const cerrarPdfOk = () => { $('pdfok').style.display = 'none'; };
 const GEOTECNIA = { nombre: 'Monitoreo Geotécnia QB', email: 'monitoreo.geotecniaqb@outlook.com' };
 /* Envía el comprobante (PDF) al correo de monitoreo; allí el archivador lo guarda en la carpeta de reportes. */
 async function enviarInforme(r) {

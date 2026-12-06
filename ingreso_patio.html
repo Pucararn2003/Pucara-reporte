@@ -175,7 +175,15 @@ textarea{min-height:70px;resize:vertical}
     </div>
 
     <div class="card">
-      <h3>5. Autorización</h3>
+      <h3>5. Foto general (opcional)</h3>
+      <button class="btn sec block" onclick="$('f-gen').click()">📷 Agregar foto (general del ingreso)</button>
+      <input type="file" id="f-gen" accept="image/*" multiple style="display:none" onchange="agregarFotoGen(this)"/>
+      <div class="fotos" id="lista-gen"></div>
+      <div class="hint" style="color:#6b7c93">Opcional: foto del grupo, del vehículo o del lugar. Hasta 4. Para fotos de cada insumo use la sección 4.</div>
+    </div>
+
+    <div class="card">
+      <h3>6. Autorización</h3>
       <label>Autoriza (Pucará – Dueño de Área): nombre</label><input type="text" id="f-aut-n" autocapitalize="words" autocomplete="off"/>
       <label>Firma</label>
       <div class="firma" id="fz-aut"><canvas></canvas><div class="ph">Firme aquí con el dedo</div></div>
@@ -188,7 +196,7 @@ textarea{min-height:70px;resize:vertical}
     </div>
 
     <div class="card">
-      <h3>6. Observaciones</h3>
+      <h3>7. Observaciones</h3>
       <textarea id="f-obs"></textarea>
     </div>
 
@@ -256,6 +264,8 @@ let motivo = 'retiro_entrega';
 let editando = null;            // registro en edición
 let firmas = { aut: null, res: null };
 let registros = [], modo = 'hoy', conocidos = new Map();
+let fotosGen = [];              // fotos generales {path?, url, blob?}
+const MAX_GEN = 4;
 const cache = new Map();
 const getReg = (id) => getReg(id) || cache.get(id);
 const BUCKET = 'ingreso-patio';
@@ -340,7 +350,7 @@ function limpiarFormulario(confirmar) {
   const ahora = new Date(); $('f-fecha').value = diaISO(ahora); $('f-hora').value = horaHM(ahora);
   ['f-empresa','f-tel','f-motivo-otro','f-aut-n','f-res-n','f-obs'].forEach(id => $(id).value = '');
   motivo = 'retiro_entrega'; pintarMotivo();
-  liberarFotosEq();
+  liberarFotosEq(); liberarFotosGen(); fotosGen = []; pintarFotosGen();
   personal = [{nombre:'',rut:'',empresa:'',cargo:''}]; vehiculos = []; equipos = [];
   firmas = { aut: null, res: null }; dibujarFirma('aut'); dibujarFirma('res');
   pintarListas(); try { localStorage.removeItem(DRAFT); } catch {}
@@ -398,17 +408,15 @@ const delPersona = (i) => { personal.splice(i,1); pintarListas(); guardarBorrado
 const addVeh = () => { vehiculos.push({tipo:'',patente:'',conductor:''}); pintarListas(); guardarBorrador(); };
 const addEq  = () => { equipos.push({movimiento:'sale',descripcion:'',codigo:'',cantidad:'1',observacion:'',foto:null}); pintarListas(); guardarBorrador(); };
 const quitarEq = (i) => { const f = equipos[i].foto; if (f?.blob) URL.revokeObjectURL(f.url); equipos.splice(i,1); pintarListas(); guardarBorrador(); };
-function onRut(i, el) { const f = formatearRut(el.value); el.value = f; personal[i].rut = f; pintarHintRut(i); guardarBorrador(); }
-function pintarHintRut(i) {
+function onRut(i, el) { const raw = el.value, f = /^[0-9.\-kK\s]*$/.test(raw) ? formatearRut(raw) : raw.toUpperCase(); el.value = f; personal[i].rut = f; pintarHintRut(i); guardarBorrador(); }
+function pintarHintRut(i) {   // cualquier RUT / documento es aceptado: solo se muestra ✓ si el dígito verificador coincide
   const h = $('rut-h-'+i), inp = $('rut-'+i); if (!h) return;
-  const r = personal[i].rut;
-  if (!r) { h.textContent = ''; inp.classList.remove('bad'); return; }
-  const ok = validarRut(r); inp.classList.toggle('bad', !ok && limpiarRut(r).length >= 8);
-  h.className = 'hint' + (ok ? ' ok' : ''); h.textContent = ok ? '✓ RUT válido' : (limpiarRut(r).length >= 8 ? '⚠ RUT no válido (revise el dígito verificador)' : '');
+  inp.classList.remove('bad'); const r = personal[i].rut;
+  const ok = !!r && validarRut(r); h.className = 'hint ok'; h.textContent = ok ? '✓ RUT válido' : '';
 }
 function onRutBlur(i) {   // autocompleta con datos de ingresos anteriores del mismo RUT
   const k = limpiarRut(personal[i].rut), c = conocidos.get(k);
-  if (c && validarRut(personal[i].rut)) {
+  if (c) {
     if (!personal[i].nombre) personal[i].nombre = c.nombre;
     if (!personal[i].empresa) personal[i].empresa = c.empresa;
     if (!personal[i].cargo) personal[i].cargo = c.cargo;
@@ -448,15 +456,30 @@ const quitarFotoEq = (i) => { const f = equipos[i].foto; if (f?.blob) URL.revoke
 const verFotoEq = (i) => { $('visor-img').src = equipos[i].foto.url; $('visor').style.display = 'flex'; };
 const liberarFotosEq = () => equipos.forEach(e => e.foto?.blob && URL.revokeObjectURL(e.foto.url));
 const verImg = (src) => { $('visor-img').src = src; $('visor').style.display = 'flex'; };
+async function agregarFotoGen(inp) {
+  const files = [...inp.files]; inp.value = '';
+  for (const f of files) {
+    if (fotosGen.length >= MAX_GEN) { toast(`Máximo ${MAX_GEN} fotos generales`); break; }
+    try { const b = await reducirImagen(f); fotosGen.push({ blob: b, url: URL.createObjectURL(b) }); pintarFotosGen(); }
+    catch (e) { toast('No se pudo cargar la foto: ' + e.message); }
+  }
+}
+function pintarFotosGen() {
+  $('lista-gen').innerHTML = fotosGen.map((f,i) => `<div class="f"><img src="${f.url}" onclick="verImg(this.src)" alt="Foto ${i+1}"/><button onclick="quitarFotoGen(${i})">×</button></div>`).join('');
+}
+const quitarFotoGen = (i) => { const f = fotosGen[i]; if (f.blob) URL.revokeObjectURL(f.url); fotosGen.splice(i,1); pintarFotosGen(); };
+const liberarFotosGen = () => fotosGen.forEach(f => f.blob && URL.revokeObjectURL(f.url));
 async function urlsDe(paths, seg = 3600) {   // URLs firmadas → {path: url}
   paths = [...new Set(paths.filter(Boolean))]; if (!paths.length) return {};
   const { data } = await sb.storage.from(BUCKET).createSignedUrls(paths, seg);
   const m = {}; (data || []).forEach(d => { if (d.signedUrl) m[d.path] = d.signedUrl; }); return m;
 }
-async function fotosParaInforme(r) {    // data URLs reducidas, alineadas con r.equipos (null = sin foto)
-  if (r._dataUrls) return r._dataUrls;
-  const m = await urlsDe((r.equipos || []).map(e => e.foto));
-  return Promise.all((r.equipos || []).map(async e => { try { return e.foto && m[e.foto] ? await blobADataUrl(await reducirImagen(m[e.foto], 900, 0.7)) : null; } catch { return null; } }));
+async function fotosParaInforme(r) {    // {eq: data URLs alineadas con r.equipos (null = sin foto), gen: data URLs de fotos generales}
+  if (r._fotos) return r._fotos;
+  const gen = (r.fotos || []).filter(f => f.general).map(f => f.path);
+  const m = await urlsDe([...(r.equipos || []).map(e => e.foto), ...gen]);
+  const red = async (pth) => { try { return pth && m[pth] ? await blobADataUrl(await reducirImagen(m[pth], 900, 0.7)) : null; } catch { return null; } };
+  return { eq: await Promise.all((r.equipos || []).map(e => red(e.foto))), gen: (await Promise.all(gen.map(red))).filter(Boolean) };
 }
 
 /* ───────── firma (canvas → trazos vectoriales, mismo formato que la app) ───────── */
@@ -505,8 +528,6 @@ async function guardar() {
   if (!f.empresa.trim()) return toast('Indique la empresa');
   if (!pers.length) return toast('Agregue al menos una persona con nombre');
   if (motivo === 'otro' && !f.motivoOtro.trim()) return toast('Indique el motivo');
-  const malos = pers.filter(p => p.rut && !validarRut(p.rut));
-  if (malos.length && !confirm(`El RUT de ${malos.map(p => p.nombre).join(', ')} no parece válido. ¿Guardar igual?`)) return;
   const sinRut = pers.filter(p => !p.rut);
   if (sinRut.length && !confirm(`Falta el RUT de ${sinRut.map(p => p.nombre).join(', ')}. ¿Guardar igual?`)) return;
   if (!parseFirma(firmas.aut) || !parseFirma(firmas.res)) { if (!confirm('Falta alguna firma. ¿Guardar igual?')) return; }
@@ -527,6 +548,15 @@ async function guardar() {
       eqFinal.push({ movimiento: e.movimiento === 'ingresa' ? 'ingresa' : 'sale', descripcion: e.descripcion.trim(), codigo: e.codigo.trim(), cantidad: e.cantidad, observacion: e.observacion.trim(), foto: path });
     }
     const fotosReg = eqFinal.filter(e => e.foto).map(e => ({ path: e.foto }));
+    for (const [i, f] of fotosGen.entries()) {
+      let path = f.path;
+      if (f.blob) {
+        path = `${id0}/gen-${Date.now()}-${i+1}.jpg`;
+        const up = await sb.storage.from(BUCKET).upload(path, f.blob, { contentType: 'image/jpeg', upsert: false });
+        if (up.error) throw new Error('Foto general ' + (i+1) + ': ' + up.error.message);
+      }
+      fotosReg.push({ path, general: true });
+    }
     const fechaIso = chileAISO(f.fecha, f.hora);
     const reg = {
       id: id0,
@@ -547,7 +577,12 @@ async function guardar() {
     const quitadas = (editando?.fotos || []).map(x => x.path).filter(pth => !fotosReg.some(x => x.path === pth));
     if (quitadas.length) sb.storage.from(BUCKET).remove(quitadas).catch(() => {});
     const completo = { ...reg, personal: pers.map((p,i) => ({ orden: i+1, nombre: p.nombre.trim(), rut: p.rut || '', empresa: (p.empresa || reg.empresa).trim(), cargo: p.cargo || '' })),
-      _dataUrls: await Promise.all(equipos.filter(e => e.descripcion.trim() || e.codigo.trim() || e.foto).map(e => e.foto?.blob ? blobADataUrl(e.foto.blob) : null)).then(a => a.every((u,k) => u || !eqFinal[k].foto) ? a : undefined) };
+      _fotos: await (async () => {
+        const items = equipos.filter(e => e.descripcion.trim() || e.codigo.trim() || e.foto);
+        const eq = await Promise.all(items.map(e => e.foto?.blob ? blobADataUrl(e.foto.blob) : null));
+        const gen = await Promise.all(fotosGen.map(f => f.blob ? blobADataUrl(f.blob) : null));
+        return eq.every((u,k) => u || !eqFinal[k].foto) && gen.every(Boolean) ? { eq, gen } : undefined;
+      })() };
     cache.set(reg.id, completo);
     limpiarFormulario(false); cargarConocidos(); mostrarFin(completo);
   } catch (err) {
@@ -603,6 +638,7 @@ function renderHist() {
         ${r.telefono?`<p>📞 ${esc(r.telefono)}</p>`:''}
         <div class="firmas"><div>Autoriza (Pucará)${firmaSvg(r.autoriza_firma,50)}<b>${esc(r.autoriza_nombre||'—')}</b></div><div>Responsable del grupo${firmaSvg(r.responsable_firma,50)}<b>${esc(r.responsable_nombre||'—')}</b></div></div>
         ${r.observaciones?`<p>Obs.: ${esc(r.observaciones)}</p>`:''}
+        ${(r.fotos||[]).some(f => f.general)?`<p style="margin-top:8px"><b>Foto general</b></p><div class="eqrow" style="flex-wrap:wrap">${r.fotos.filter(f => f.general).map(f => `<div class="th" data-p="${esc(f.path)}"></div>`).join('')}</div>`:''}
         ${r.enviado_geotecnia?`<p><span class="badge b-geo">✉ Enviado a Geotecnia ${fechaDMY(r.enviado_geotecnia)} ${horaHM(r.enviado_geotecnia)}</span></p>`:''}
         <p style="color:#9aa7b4;font-size:11.5px;margin-top:8px">Registrado por ${esc(r.usuario_nombre||'—')} · ${fechaDMY(r.creado)} ${horaHM(r.creado)}</p>
       </div>
@@ -648,7 +684,8 @@ function editar(id) {
   personal = r.personal.map(p => ({ nombre: p.nombre, rut: p.rut, empresa: p.empresa, cargo: p.cargo })); if (!personal.length) personal = [{nombre:'',rut:'',empresa:'',cargo:''}];
   vehiculos = JSON.parse(JSON.stringify(r.vehiculos||[])); equipos = JSON.parse(JSON.stringify(r.equipos||[])).map(e => ({ movimiento: 'sale', ...e }));
   firmas = { aut: r.autoriza_firma || null, res: r.responsable_firma || null }; dibujarFirma('aut'); dibujarFirma('res');
-  liberarFotosEq();
+  liberarFotosEq(); liberarFotosGen(); fotosGen = (r.fotos||[]).filter(f => f.general).map(f => ({ path: f.path, url: '' })); pintarFotosGen();
+  urlsDe(fotosGen.map(f => f.path)).then(m => { fotosGen.forEach(f => f.url = m[f.path] || ''); fotosGen = fotosGen.filter(f => f.url); pintarFotosGen(); });
   urlsDe(equipos.map(e => e.foto)).then(m => { equipos.forEach(e => { e.foto = e.foto && m[e.foto] ? { path: e.foto, url: m[e.foto] } : null; }); pintarListas(); });
   equipos.forEach(e => { if (typeof e.foto === 'string' && e.foto) e.foto = e.foto; else e.foto = null; });
   pintarListas(); $('edit-num').textContent = r.numero; $('aviso-edit').style.display = ''; $('btn-guardar').textContent = '✔ Guardar cambios';
@@ -657,7 +694,7 @@ function editar(id) {
 function cancelarEdicion() { editando = null; limpiarFormulario(false); }
 
 /* ───────── PDF (formato del comprobante en papel) ───────── */
-function comprobanteHtml(r, fotosData = []) {
+function comprobanteHtml(r, fotosData = [], fotosGen = []) {
   const fp = r.personal.map((p,i) => `<tr><td class="c">${i+1}</td><td>${esc(p.nombre)}</td><td>${esc(p.rut)}</td><td>${esc(p.empresa)}</td><td>${esc(p.cargo)}</td></tr>`).join('');
   const fv = (r.vehiculos||[]).map(v => `<tr><td>${esc(v.tipo)}</td><td>${esc(v.patente)}</td><td>${esc(v.conductor)}</td></tr>`).join('') || '<tr><td>&nbsp;</td><td></td><td></td></tr>';
   const fe = (r.equipos||[]).map((e,k) => `<tr><td class="c">${k+1}</td><td class="c" style="font-weight:700;color:${e.movimiento==='ingresa'?'#27ae60':'#e67e22'}">${e.movimiento==='ingresa'?'INGRESA':'SALE'}</td><td>${esc(e.descripcion)}</td><td>${esc(e.codigo)}</td><td class="c">${esc(e.cantidad)}</td><td>${esc(e.observacion)}</td><td class="c fotoitem" style="width:84px">${fotosData[k] ? `<img src="${fotosData[k]}" style="width:76px;height:76px;object-fit:cover"/>` : ''}</td></tr>`).join('') || '<tr><td class="c">1</td><td></td><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
@@ -677,6 +714,7 @@ function comprobanteHtml(r, fotosData = []) {
     <table><tr><th>Tipo de vehículo / equipo</th><th style="width:25%">Patente / N° interno</th><th style="width:30%">Conductor</th></tr>${fv}</table>
     <div class="barra">4. INSUMOS / EQUIPOS QUE INGRESAN O SALEN</div>
     <table><tr><th style="width:4%">N°</th><th style="width:9%">Mov.</th><th>Descripción</th><th style="width:15%">Código / serie</th><th style="width:7%">Cant.</th><th style="width:17%">Observación</th><th style="width:84px">Foto</th></tr>${fe}</table>
+    ${fotosGen.length ? `<div class="barra">FOTO GENERAL</div><table>${Array.from({length: Math.ceil(fotosGen.length/2)}, (_,k) => `<tr>${[0,1].map(j => { const u = fotosGen[k*2+j]; return `<td class="c" style="width:50%;height:190px">${u ? `<img src="${u}" style="max-width:100%;max-height:180px;object-fit:contain"/>` : ''}</td>`; }).join('')}</tr>`).join('')}</table>` : ''}
     <div class="barra">5. AUTORIZACIÓN</div>
     <table><tr><th style="width:50%">Autoriza (Pucará – Dueño de Área)</th><th>Responsable del grupo que ingresa</th></tr>
     <tr><td><b>Nombre:</b> ${esc(r.autoriza_nombre)}</td><td><b>Nombre:</b> ${esc(r.responsable_nombre)}</td></tr>
@@ -689,33 +727,40 @@ async function abrirReg(id) {
   const r = getReg(id);
   if (el.classList.contains('open') && !el.dataset.ok && (r.fotos||[]).length) {
     el.dataset.ok = '1';
-    const m = await urlsDe((r.equipos||[]).map(e => e.foto));
+    const m = await urlsDe([...(r.equipos||[]).map(e => e.foto), ...(r.fotos||[]).filter(f => f.general).map(f => f.path)]);
     el.querySelectorAll('.th[data-p]').forEach(d => { const u = m[d.dataset.p]; d.innerHTML = u ? `<img loading="lazy" src="${u}" onclick="verImg(this.src)"/>` : ''; });
   }
 }
 /* PDF real (archivo) con el comprobante + fotos */
 async function generarPdf(r) {
   const fs = await fotosParaInforme(r);
-  const html = comprobanteHtml(r, fs);
-  const cont = document.createElement('div'); cont.className = 'cmp'; cont.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;padding:0';
-  cont.innerHTML = html; document.body.appendChild(cont);
+  const html = comprobanteHtml(r, fs.eq, fs.gen);
+  const cont = document.createElement('div'); cont.className = 'cmp'; cont.style.cssText = 'width:720px;background:#fff';   // sin position/left: html2pdf clona el estilo y quedaria fuera de pantalla (PDF en blanco)
+  cont.innerHTML = html;
   try {
     if (typeof html2pdf === 'undefined') throw new Error('Generador de PDF no disponible (sin conexión)');
     const pdf = await html2pdf().set({ margin: [8,8,8,8], image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
       jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait', compress: true }, pagebreak: { mode: ['css','legacy'], avoid: ['tr','.barra'] } }).from(cont).toPdf().get('pdf');
+    if (pdf.output('blob').size < 8000) throw new Error('El PDF salió vacío');
     const blob = pdf.output('blob'), nombre = `Comprobante_IngresoPatio_${r.numero}.pdf`;
     const base64 = (pdf.output('datauristring').split('base64,')[1]) || '';
     return { blob, nombre, base64 };
   } finally { cont.remove(); }
 }
-function bajarBlob(blob, nombre) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+const esIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function bajarBlob(blob, nombre, ventana) {
+  const url = URL.createObjectURL(blob);
+  if (ventana && !ventana.closed) { ventana.location.href = url; setTimeout(() => URL.revokeObjectURL(url), 120000); return; }   // iPhone: se abre en el visor de PDF (ahi: Compartir > Guardar en Archivos)
+  const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
 }
 async function descargarPDF(id) {
+  // iPhone/iPad bloquean descargas y ventanas abiertas despues de un proceso largo: se abre la ventana YA (con el toque) y luego se le carga el PDF
+  const v = esIOS ? window.open('', '_blank') : null;
+  if (v) v.document.write('<meta name="viewport" content="width=device-width"><body style="font-family:-apple-system,Arial;text-align:center;padding:40px;color:#1a73b8"><h3>Generando el informe PDF…</h3><p>Un momento por favor.</p></body>');
   const r = getReg(id); toast('Generando PDF…');
-  try { const { blob, nombre } = await generarPdf(r); bajarBlob(blob, nombre); }
-  catch (e) { if (confirm('No se pudo generar el PDF (' + (e.message||e) + ').\n¿Abrir la vista para imprimir/guardar como PDF?')) imprimir(id); }
+  try { const { blob, nombre } = await generarPdf(r); bajarBlob(blob, nombre, v); toast('✔ PDF listo'); }
+  catch (e) { if (v) v.close(); if (confirm('No se pudo generar el PDF (' + (e.message||e) + ').\n¿Abrir la vista para imprimir/guardar como PDF?')) imprimir(id); }
 }
 const GEOTECNIA = { nombre: 'Monitoreo Geotécnia QB', email: 'monitoreo.geotecniaqb@outlook.com' };
 /* Envía el comprobante (PDF) al correo de monitoreo; allí el archivador lo guarda en la carpeta de reportes. */

@@ -226,7 +226,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-19.4';
+const VERSION = '2026-12-19.5';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -834,7 +834,7 @@ async function logoURL(f) {
 const RP_CSS = `.rp-page{width:816px;height:1056px;display:flex;flex-direction:column;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#222;font-size:11px;box-sizing:border-box;overflow:hidden;position:relative;page-break-after:always}
 .rp-page *{box-sizing:border-box;margin:0;padding:0;font-feature-settings:normal;font-variant-numeric:normal;letter-spacing:normal;text-rendering:auto;-webkit-font-smoothing:auto}.rp-page:last-child{page-break-after:auto}
 .rp-fr{background:#2980b9;height:6px;flex:none}.rp-hd{background:#1a3a5c;padding:18px 32px;display:flex;align-items:center;gap:20px;flex:none}
-.rp-logo{background:#fff;border-radius:8px;padding:7px 12px;flex:none}.rp-logo img{height:44px;display:block}
+.rp-logo{flex:none}.rp-logo img{height:64px;width:auto;display:block}
 .rp-hi{flex:1;color:#fff}.rp-hi h1{font-size:17px;margin-bottom:3px;font-family:Arial,Helvetica,sans-serif!important;font-weight:bold}.rp-hi p{font-size:10.5px;color:#a0c4e0;margin-top:2px}
 .rp-id{text-align:right;color:#a0c4e0;font-size:10px;line-height:1.6}.rp-id strong{color:#5aa9e6;font-size:12px;display:block}
 .rp-bd{background:#f0f4f8;border-bottom:2px solid #2980b9;padding:11px 32px;display:flex;flex:none}
@@ -946,7 +946,7 @@ async function pdfBlob() {
   try { return await pdfBlob0(); } finally { if (tema) document.documentElement.dataset.tema = tema; }
 }
 async function pdfBlob0() {
-  await cargarPDF(); const i = datosInforme(); const logoP = await logoURL('hallazgos-logo-pucara.png');
+  await cargarPDF(); const i = datosInforme(); const logoP = await logoURL('hallazgos-logo-app.png');
   const avances = {};   // último avance de cada pendiente
   if (hayAvances && i.pend.length) { try { const r = await sb.from('hallazgos_avances').select('hallazgo_id,fecha,texto,tipo').in('hallazgo_id', i.pend.map(x => x.id)).order('fecha'); (r.data || []).forEach(a => { avances[a.hallazgo_id] = a; }); } catch {} }
   const minis = {};   // vistas reducidas de las fotos (están en la base; los originales en OneDrive)
@@ -963,7 +963,7 @@ async function pdfHallazgo(id) {
 }
 async function pdfHallazgo0(id) {
   await cargarPDF(); const h = rows.find(x => x.id === id); if (!h) throw new Error('Hallazgo no encontrado');
-  const logoP = await logoURL('hallazgos-logo-pucara.png');
+  const logoP = await logoURL('hallazgos-logo-app.png');
   const [hi, av, mm] = await Promise.all([sb.from('hallazgos_historial').select('*').eq('hallazgo_id', id).order('fecha'), hayAvances ? sb.from('hallazgos_avances').select('*').eq('hallazgo_id', id).order('fecha') : { data: [] }, hayMini ? sb.from('hallazgos').select('miniaturas').eq('id', id).maybeSingle() : { data: null }]);
   const minis = mm.data?.miniaturas || {}; await document.fonts.ready;
   const d = new Date(), q = (n) => String(n).padStart(2, '0'), rid = `RPT-${d.getFullYear()}${q(d.getMonth() + 1)}${q(d.getDate())}-${q(d.getHours())}${q(d.getMinutes())}${q(d.getSeconds())}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;

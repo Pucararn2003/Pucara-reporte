@@ -220,7 +220,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-18.10';
+const VERSION = '2026-12-18.11';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -687,7 +687,7 @@ async function detalle(id) {
       ${puedeEditar ? `<button class="sec" onclick="cerrarModal('m-det');abrirForm(${h.id})">Editar</button>` : ''}
       ${h.estado === 'ABIERTO' && puedeEditar ? `<button class="verde" onclick="abrirCierre(${h.id})">Cerrar hallazgo</button>` : ''}
       ${h.estado === 'CERRADO' && gestiona() ? `<button class="sec" onclick="reabrir(${h.id})">Reabrir</button>` : ''}
-      ${rol === 'jefe_terreno' ? `<button class="rojo chico" onclick="eliminar(${h.id})">Eliminar</button>` : ''}
+      ${gestiona() ? `<button class="rojo chico" onclick="eliminar(${h.id})">Eliminar</button>` : ''}
     </div>`;
 }
 let hayAvances = true;   // si la tabla de seguimiento aún no existe en la base, la ficha funciona igual sin esa sección

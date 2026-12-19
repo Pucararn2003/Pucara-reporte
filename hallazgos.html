@@ -220,7 +220,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-18.11';
+const VERSION = '2026-12-18.12';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -455,10 +455,10 @@ function ampliar(src) { $('img-grande').src = src; $('m-img').classList.add('on'
 /* Las fotos NO se guardan en Supabase: se envían por correo al buzón de monitoreo y la canalización
    (Exportar-Adjuntos.ps1) las archiva en OneDrive: 30.- REPORTABILIDAD RSST \ AÑO \ MES \ NN título fecha */
 const aB64 = (blob) => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
-async function archivar(h, nuevas) {   // h = fila del hallazgo; nuevas = [{blob, nombre}] (puede ir vacío: solo actualiza los datos)
+async function archivar(h, nuevas, extra) {   // h = fila del hallazgo; nuevas = [{blob, nombre}] (puede ir vacío: solo actualiza los datos)
   const datos = { version: 1, numero: h.numero, fecha_reporte: h.fecha_reporte, tarea: h.tarea, tipo: h.tipo, descripcion: h.descripcion, acciones: h.acciones, plazo_dias: h.plazo_dias, prorroga_dias: h.prorroga_dias || 0, fecha_limite: h.fecha_limite,
     estado: h.estado, observador_nombre: h.observador_nombre, responsable_correo: h.responsable_correo, evidencia: h.evidencia, cierre_fecha: h.cierre_fecha, cierre_descripcion: h.cierre_descripcion,
-    cierre_evidencia: h.cierre_evidencia, cerrado_por: h.cerrado_por, rsst_cargado: h.rsst_cargado, rsst_fecha: h.rsst_fecha, rsst_referencia: h.rsst_referencia };
+    cierre_evidencia: h.cierre_evidencia, cerrado_por: h.cerrado_por, rsst_cargado: h.rsst_cargado, rsst_fecha: h.rsst_fecha, rsst_referencia: h.rsst_referencia, ...(extra || {}) };
   const pref = 'Hallazgo_RSST_' + h.numero + '__';
   const json = { nombre: pref + 'datos.json', base64: await aB64(new Blob([JSON.stringify(datos)], { type: 'application/json' })), tipo: 'application/json' };
   const partes = [[]]; let peso = 0;   // correos de ≤ ~2,4 MB
@@ -469,7 +469,7 @@ async function archivar(h, nuevas) {   // h = fila del hallazgo; nuevas = [{blob
   }
   for (let i = 0; i < partes.length; i++) {
     const nota = partes.length > 1 ? ` (parte ${i + 1}/${partes.length})` : '', resumen = `${h.numero} · ${TIPO[h.tipo]} · ${h.tarea}: ${h.descripcion}`.slice(0, 300);
-    const { error } = await sb.functions.invoke('send-report-email', { body: { destinatarios: [MAIL_ARCHIVO], asunto: `[Hallazgo RSST] ${h.numero} · ${h.estado === 'CERRADO' ? 'Cerrado' : 'Registro'}${nota}`,
+    const { error } = await sb.functions.invoke('send-report-email', { body: { destinatarios: [MAIL_ARCHIVO], asunto: `[Hallazgo RSST] ${h.numero} · ${extra?.eliminado ? 'Eliminado' : h.estado === 'CERRADO' ? 'Cerrado' : 'Registro'}${nota}`,
       htmlCuerpo: `<p>${esc(resumen)}</p><p>Archivo automático del sistema de hallazgos RSST RN-2003 (Pucará S.A.).</p>`, cuerpo: resumen, adjuntos: [json, ...partes[i]] } });
     if (error) throw new Error(error.message || 'falló el envío');
   }
@@ -533,7 +533,7 @@ async function aplicarCierre(id, f, d, fotos) {
 }
 async function encolar(it) {
   await cola.add({ ...it, uid: user.id, creado: new Date().toISOString() });
-  toast('Sin conexión: quedó guardado en este teléfono y se enviará solo al volver la señal.', 6500); await actualizarCola();
+  toast('Quedó guardado en este teléfono y se enviará solo en cuanto haya conexión.', 6500); await actualizarCola();
 }
 let vaciando = false;
 async function vaciarCola() {
@@ -541,7 +541,8 @@ async function vaciarCola() {
   try {
     for (const it of (await cola.all()).filter(x => x.uid === user.id)) {
       try {
-        if (it.tipo === 'nuevo') {
+        if (it.tipo === 'elim') { await archivar(it.fila, [], { eliminado: true }); }
+        else if (it.tipo === 'nuevo') {
           if (!it.fila) { const { fila, nuevas } = await insertarNuevo(it.base, it.fotosH, it.fotosC); const { miniaturas, ...f0 } = fila; it.fila = f0; it.nuevas = nuevas; await cola.put(it); }   // la fila queda anotada para no duplicarla si falla el correo
           await archivar(it.fila, it.nuevas); cacheFotos[it.fila.id] = it.nuevas;
         } else {
@@ -559,9 +560,9 @@ async function actualizarCola() {
   b.style.display = off || n ? '' : 'none'; b.textContent = (off ? '📴' : '⏳') + (n ? ' ' + n : ''); b.title = off ? 'Sin conexión' : `${n} pendiente(s) de enviar`;
 }
 async function abrirCola() {
-  const l = (await cola.all()).filter(x => x.uid === user.id), nf = (x) => x.tipo === 'nuevo' ? x.fotosH.length + x.fotosC.length : x.fotos.length;
+  const l = (await cola.all()).filter(x => x.uid === user.id), nf = (x) => x.tipo === 'elim' ? 0 : x.tipo === 'nuevo' ? x.fotosH.length + x.fotosC.length : x.fotos.length;
   $('cola').innerHTML = `<h2>Pendientes de envío</h2><p class="ayuda">${navigator.onLine ? 'Hay conexión: se envían solos. Si alguno no sale, pulsa "Enviar ahora".' : 'Sin conexión: lo que registres queda guardado en este teléfono y se enviará solo al volver la señal.'}</p>` +
-    (l.length ? l.map(x => `<div class="item"><div class="t"><b>${x.tipo === 'nuevo' ? 'Nuevo hallazgo' : 'Cierre de ' + esc(x.numero || '')}</b></div><div class="d">${esc(x.tipo === 'nuevo' ? x.base.descripcion : x.d)}</div><div class="m">${nf(x)} foto(s) · guardado ${new Date(x.creado).toLocaleString('es-CL')}${x.error ? ' · error: ' + esc(x.error) : ''}</div><button class="chico rojo" style="margin-top:8px" onclick="descartar(${x.k})">Descartar</button></div>`).join('') : '<div class="vacio">No hay nada pendiente.</div>') +
+    (l.length ? l.map(x => `<div class="item"><div class="t"><b>${x.tipo === 'elim' ? 'Eliminación de ' + esc(x.fila.numero) : x.tipo === 'nuevo' ? 'Nuevo hallazgo' : 'Cierre de ' + esc(x.numero || '')}</b></div><div class="d">${esc(x.tipo === 'elim' ? 'Falta avisar a OneDrive para mover la carpeta y quitar la fila de la matriz' : x.tipo === 'nuevo' ? x.base.descripcion : x.d)}</div><div class="m">${nf(x)} foto(s) · guardado ${new Date(x.creado).toLocaleString('es-CL')}${x.error ? ' · error: ' + esc(x.error) : ''}</div><button class="chico rojo" style="margin-top:8px" onclick="descartar(${x.k})">Descartar</button></div>`).join('') : '<div class="vacio">No hay nada pendiente.</div>') +
     `<div style="display:flex;gap:8px;margin-top:16px"><button class="sec" style="flex:1" onclick="cerrarModal('m-cola')">Cerrar</button><button style="flex:1" onclick="cerrarModal('m-cola');vaciarCola()">Enviar ahora</button></div>`;
   $('m-cola').classList.add('on');
 }
@@ -737,9 +738,15 @@ async function guardarRsst(id) {
   if (error) return toast(msgErr(error)); toast('RSST actualizado'); sincronizar(data); await cargar(); detalle(id);
 }
 async function eliminar(id) {
-  if (!confirm('¿Eliminar este hallazgo para siempre? No se puede deshacer.')) return;
+  const h = rows.find(x => x.id === id); if (!h) return;
+  if (!navigator.onLine) return toast('Sin conexión: para eliminar necesitas internet.', 4500);
+  if (!confirm(`¿Eliminar ${h.numero} para siempre?\n\nSe borra de la base, su carpeta de OneDrive pasa a "Eliminados" y su fila se quita de la matriz. No se puede deshacer.`)) return;
   const { error } = await sb.from('hallazgos').delete().eq('id', id);
-  if (error) return toast(msgErr(error)); cerrarModal('m-det'); toast('Eliminado'); await cargar();
+  if (error) return toast(msgErr(error), 5000);
+  cerrarModal('m-det'); toast('Eliminado');
+  try { await archivar(h, [], { eliminado: true }); }
+  catch { await encolar({ tipo: 'elim', fila: h }); }   // si el aviso por correo falla, queda pendiente y se reintenta solo
+  await cargar();
 }
 
 /* ───── informe semanal / mensual ───── */

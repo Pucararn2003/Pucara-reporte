@@ -127,6 +127,7 @@ input,select,textarea{font-size:16px;line-height:1.35;border-color:#d3dce8}
 .hb b,.leyenda b{font-variant-numeric:lining-nums tabular-nums;font-weight:650}
 .b.ampl{background:#e8e3f7;color:#4527a0} .b.avs{background:#e7f1fb;color:#0d5a9c;text-transform:none;letter-spacing:0;font-size:11.5px}
 .card.segui{background:#f5f8fc;border-color:#d5e1ef} .hist p.pa{border-left:3px solid #7e57c2;padding-left:8px;margin-left:-11px} .hist p.pv{border-left:3px solid var(--az);padding-left:8px;margin-left:-11px}
+.item{display:flex;gap:12px;align-items:flex-start} .item .ib{flex:1;min-width:0} .item .th{width:68px;height:68px;object-fit:cover;border-radius:11px;flex:none;border:1px solid var(--borde);background:#eef2f7}
 .sk{background:linear-gradient(90deg,#e8edf4,#f6f8fc,#e8edf4);background-size:200% 100%;animation:brillo 1.3s linear infinite;border-radius:16px} .sk.k{height:96px} @keyframes brillo{to{background-position:-200% 0}}
 /* ═══ Adaptación a teléfonos (Android/iOS), tablets y PC ═══ */
 :root{--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
@@ -220,7 +221,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-18.12';
+const VERSION = '2026-12-19.2';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -267,7 +268,7 @@ async function cargar(aviso) {
     toast('No se pudo cargar: ' + msgErr(r.error) + ' (¿ya ejecutaste hallazgos.sql en Supabase?)', 7000); return;
   }
   rows = r.data || []; cacheDe = ''; ultimaCarga = Date.now(); try { localStorage.setItem('hz_rows', JSON.stringify({ t: Date.now(), rows })); } catch {}
-  pintar(); if (aviso) toast('Actualizado');
+  pintar(); if (aviso) toast('Actualizado'); rellenarPortadas();
 }
 function ver(v) {
   vista = v; ['resumen', 'lista', 'informe'].forEach(x => { $('v-' + x).style.display = x === v ? '' : 'none'; $('n-' + x).classList.toggle('on', x === v); });
@@ -346,8 +347,8 @@ const leyendaEstados = '<div style="display:flex;gap:12px;font-size:12px;color:v
 /* ───── tablero (pestaña Resumen) ───── */
 function itemHTML(h) {
   const d = est(h) === 'VENCIDO' ? `Venció hace ${-h.dias_restantes} día(s)` : est(h) === 'ABIERTO' ? (h.dias_restantes === 0 ? 'Vence hoy' : `Vence en ${h.dias_restantes} día(s)`) : `Cerrado ${dmy(h.cierre_fecha)}`;
-  return `<div class="item ${est(h)}" onclick="detalle(${h.id})"><div class="t"><b>${esc(h.numero)}</b><span class="b ${h.tipo}">${h.tipo === 'NC' ? 'No Conformidad' : 'Oport. de Mejora'}</span><span class="b ${est(h)}">${est(h)}</span>${porVencer(h) ? '<span class="b porv">por vencer</span>' : ''}${h.rsst_cargado ? '<span class="b rsst">RSST ✓</span>' : ''}${h.prorroga_dias > 0 ? `<span class="b ampl">Ampliado +${h.prorroga_dias} d</span>` : ''}${h.n_avances > 0 ? `<span class="b avs">💬 ${h.n_avances}</span>` : ''}</div>
-    <div class="d">${esc(h.descripcion)}</div><div class="m">${esc(h.tarea)} · reportado ${dmy(h.fecha_reporte)} · límite ${dmy(h.fecha_limite)} · ${d}</div></div>`;
+  return `<div class="item ${est(h)}" onclick="detalle(${h.id})">${h.portada ? `<img class="th" src="${h.portada}" alt="" loading="lazy"/>` : ''}<div class="ib"><div class="t"><b>${esc(h.numero)}</b><span class="b ${h.tipo}">${h.tipo === 'NC' ? 'No Conformidad' : 'Oport. de Mejora'}</span><span class="b ${est(h)}">${est(h)}</span>${porVencer(h) ? '<span class="b porv">por vencer</span>' : ''}${h.rsst_cargado ? '<span class="b rsst">RSST ✓</span>' : ''}${h.prorroga_dias > 0 ? `<span class="b ampl">Ampliado +${h.prorroga_dias} d</span>` : ''}${h.n_avances > 0 ? `<span class="b avs">💬 ${h.n_avances}</span>` : ''}</div>
+    <div class="d">${esc(h.descripcion)}</div><div class="m">${esc(h.tarea)} · reportado ${dmy(h.fecha_reporte)} · límite ${dmy(h.fecha_limite)} · ${d}</div></div></div>`;
 }
 function pintarResumen() {
   const l = rowsD(), k = kpis(l), pend = l.filter(h => est(h) !== 'CERRADO'), cer = l.filter(h => h.estado === 'CERRADO');
@@ -505,7 +506,30 @@ const nFotos = (l, minis = {}) => {
     `<span class="ayuda">📎 ${l.length} foto(s) · se ve una versión reducida; el original está en OneDrive (30.- REPORTABILIDAD RSST)</span>`;
 };
 let hayMini = true;   // si la columna "miniaturas" aún no existe en la base, se guarda igual sin ellas
-async function conMini(fn) { let r = await fn(hayMini); if (r.error && hayMini && /miniaturas/i.test(r.error.message || '')) { hayMini = false; r = await fn(false); } return r; }
+let hayPortada = true;
+async function conMini(fn) {   // si falta una columna nueva (miniaturas / portada) en la base, guarda igual sin ella
+  let r = await fn(hayMini, hayPortada);
+  if (r.error && hayPortada && /portada/i.test(r.error.message || '')) { hayPortada = false; r = await fn(hayMini, false); }
+  if (r.error && hayMini && /miniaturas/i.test(r.error.message || '')) { hayMini = false; r = await fn(false, hayPortada); }
+  return r;
+}
+// foto diminuta para las listas (~130 px, ~4 KB) a partir de la miniatura
+const portadaDe = (dataURL) => new Promise((ok) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 130 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.6)); }; im.onerror = () => ok(''); im.src = dataURL; });
+async function rellenarPortadas() {   // hallazgos anteriores sin portada: se generan una vez a partir de su miniatura
+  if (!gestiona() || !hayMini || !hayPortada || !navigator.onLine) return;
+  const faltan = rows.filter(h => !h.portada && (h.evidencia || []).length && !_portTry.has(h.id)).slice(0, 12); if (!faltan.length) return;
+  faltan.forEach(h => _portTry.add(h.id)); let hecho = 0;
+  for (const h of faltan) {
+    try {
+      const m = await sb.from('hallazgos').select('miniaturas').eq('id', h.id).maybeSingle(), src = m.data?.miniaturas?.[h.evidencia[0]] || Object.values(m.data?.miniaturas || {})[0]; if (!src) continue;
+      const por = await portadaDe(src); if (!por) continue;
+      const u = await sb.from('hallazgos').update({ portada: por }).eq('id', h.id); if (u.error) { if (/portada/i.test(u.error.message || '')) { hayPortada = false; return; } continue; }
+      h.portada = por; hecho++;
+    } catch {}
+  }
+  if (hecho) pintar();
+}
+const _portTry = new Set();
 async function miniPrevias(id) { if (!id || !hayMini) return {}; const { data } = await sb.from('hallazgos').select('miniaturas').eq('id', id).maybeSingle(); return data?.miniaturas || {}; }
 
 /* ───── sin conexión: se guarda en el teléfono y se envía solo al volver la señal ───── */
@@ -519,7 +543,8 @@ async function insertarNuevo(b0, fH, fC) {
   const base = { ...b0 }, nH = fH.map((f, i) => ({ blob: f.blob, mini: f.mini, nombre: `hallazgo-${i + 1}.jpg` })), nC = fC.map((f, i) => ({ blob: f.blob, mini: f.mini, nombre: `cierre-${i + 1}.jpg` }));
   base.evidencia = nH.map(f => f.nombre); if (nC.length) base.cierre_evidencia = nC.map(f => f.nombre);
   const minis = {}; [...nH, ...nC].forEach(f => { minis[f.nombre] = f.mini; });
-  const r = await conMini((m) => sb.from('hallazgos').insert(m ? { ...base, miniaturas: minis } : base).select().single());
+  const portada = nH[0] ? await portadaDe(nH[0].mini) : '';
+  const r = await conMini((m, p) => sb.from('hallazgos').insert({ ...base, ...(m ? { miniaturas: minis } : {}), ...(p && portada ? { portada } : {}) }).select().single());
   if (r.error) throw r.error;
   return { fila: r.data, nuevas: [...nH, ...nC] };
 }
@@ -628,7 +653,8 @@ async function guardarForm() {
       const previas = rows.find(x => x.id === editId)?.evidencia || [], nH = fotosForm.map((f, i) => ({ blob: f.blob, mini: f.mini, nombre: `hallazgo-${previas.length + i + 1}.jpg` }));
       base.evidencia = [...previas, ...nH.map(f => f.nombre)];
       const minis = await miniPrevias(editId); nH.forEach(f => { minis[f.nombre] = f.mini; });
-      const r = await conMini((m) => sb.from('hallazgos').update(m ? { ...base, miniaturas: minis } : base).eq('id', editId).select().single());
+      const portada = !rows.find(x => x.id === editId)?.portada && nH[0] ? await portadaDe(nH[0].mini) : '';
+      const r = await conMini((m, p) => sb.from('hallazgos').update({ ...base, ...(m ? { miniaturas: minis } : {}), ...(p && portada ? { portada } : {}) }).eq('id', editId).select().single());
       if (r.error) throw r.error; fila = r.data; nuevas = nH;
     } else {
       if (!navigator.onLine) throw new Error('Failed to fetch');
@@ -789,10 +815,116 @@ function pintarInforme() {
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button onclick="descargarPDF()">⬇ PDF</button><button class="sec" onclick="descargarExcel(false)">⬇ Excel del período</button><button class="sec" onclick="descargarExcel(true)">⬇ Excel para cargar en RSST</button><button class="verde" onclick="enviarInforme()">✉ Enviar PDF + Excel</button></div>
       <p class="ayuda">"Excel para cargar en RSST" trae solo lo que aún no está marcado como cargado, con las mismas columnas de la matriz.</p><div id="i-msg"></div></div>`;
 }
+/* ───── informe PDF corporativo (portada, resumen ejecutivo, tablas y firma) ───── */
+const _logos = {};
+async function logoURL(f) {
+  if (_logos[f]) return _logos[f];
+  try { const b = await (await fetch(f)).blob(); return _logos[f] = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(''); r.readAsDataURL(b); }); } catch { return ''; }
+}
+const RP_CSS = `.rp-page{width:816px;height:1056px;display:flex;flex-direction:column;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#222;font-size:11px;box-sizing:border-box;overflow:hidden;position:relative;page-break-after:always}
+.rp-page *{box-sizing:border-box;margin:0;padding:0}.rp-page:last-child{page-break-after:auto}
+.rp-fr{background:#2980b9;height:6px;flex:none}.rp-hd{background:#1a3a5c;padding:18px 32px;display:flex;align-items:center;gap:20px;flex:none}
+.rp-logo{background:#fff;border-radius:8px;padding:7px 12px;flex:none}.rp-logo img{height:44px;display:block}
+.rp-hi{flex:1;color:#fff}.rp-hi h1{font-size:19px;letter-spacing:.5px;margin-bottom:3px}.rp-hi p{font-size:10.5px;color:#a0c4e0;margin-top:2px}
+.rp-id{text-align:right;color:#a0c4e0;font-size:10px;line-height:1.6}.rp-id strong{color:#5aa9e6;font-size:12px;display:block}
+.rp-bd{background:#f0f4f8;border-bottom:2px solid #2980b9;padding:11px 32px;display:flex;flex:none}
+.rp-bi{flex:1;border-right:1px solid #d0dce8;padding:0 14px}.rp-bi:first-child{padding-left:0}.rp-bi:last-child{border-right:none}
+.rp-bl{font-size:9px;color:#888;text-transform:uppercase;font-weight:bold;letter-spacing:.5px}.rp-bv{font-size:12.5px;font-weight:bold;color:#1a3a5c;margin-top:2px}
+.rp-ct{flex:1 1 0;min-height:0;overflow:hidden;padding:18px 32px 10px}
+.rp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}.rp-sc{border:1.5px solid #1a3a5c;border-radius:8px;padding:10px;text-align:center}
+.rp-sc .n{font-size:22px;font-weight:bold;color:#2980b9}.rp-sc .l{font-size:9px;color:#666;text-transform:uppercase;margin-top:2px}
+.rp-st{font-size:13px;font-weight:bold;color:#1a3a5c;border-left:4px solid #2980b9;padding-left:10px;margin:14px 0 8px}
+.rp-tb{width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:8px;table-layout:fixed}.rp-tb thead tr{background:#1a3a5c}
+.rp-tb th{color:#fff;padding:7px 5px;text-align:left;font-size:9px;font-weight:600}.rp-tb td{padding:6px 5px;border-bottom:1px solid #e8eef4;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere}
+.rp-tb tr.v td{background:#fdf0f0}.rp-ft{background:#1a3a5c;color:#a0c4e0;padding:9px 32px;font-size:9px;display:flex;justify-content:space-between;flex:none}.rp-fb{background:#2980b9;height:4px;flex:none}
+.rp-bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:10px}.rp-bar .t{width:118px;color:#35506e}.rp-bar .r{flex:1;display:flex;height:11px;background:#eef2f7;border-radius:6px;overflow:hidden}.rp-bar .c{width:22px;text-align:right;font-weight:bold;color:#1a3a5c}
+.rp-p{font-size:11.5px;line-height:1.6;margin:2px 0 10px}`;
+function idInforme() { const d = new Date(), q = (n) => String(n).padStart(2, '0'); return `INF-${d.getFullYear()}${q(d.getMonth() + 1)}${q(d.getDate())}-${q(d.getHours())}${q(d.getMinutes())}${q(d.getSeconds())}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
+const rpBarra = (t, l, max) => `<div class="rp-bar"><div class="t">${esc(t)}</div><div class="r">${[['CERRADO', l.filter(x => est(x) === 'CERRADO').length], ['ABIERTO', l.filter(x => est(x) === 'ABIERTO').length], ['VENCIDO', l.filter(x => est(x) === 'VENCIDO').length]].filter(x => x[1]).map(x => `<div style="width:${x[1] / Math.max(max, 1) * 100}%;background:${COL[x[0]]}"></div>`).join('')}</div><div class="c">${l.length}</div></div>`;
+async function construirInforme(i, c) {
+  const k = i.k, hoy = hoyISO(), host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:816px;background:#fff'; host.innerHTML = `<style>${RP_CSS}</style>`; document.body.appendChild(host);
+  const emision = new Intl.DateTimeFormat('es-CL', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date()), per = `${dmy(i.d)} al ${dmy(i.h)}`, rid = c.id;
+  const cab = `<div class="rp-fr"></div><div class="rp-hd"><div class="rp-logo">${c.logoP ? `<img src="${c.logoP}"/>` : ''}</div><div class="rp-hi"><h1>INFORME DE GESTIÓN DE HALLAZGOS RSST</h1><p>Servicio de Saneamiento de Taludes, Quebradas y Desagüe Mina - Superintendencia de Geotécnia</p><p style="margin-top:4px">Contrato QB-108-2024 · Teck QB · Centro de costo RN-2003 · Período: ${per}</p></div><div class="rp-id"><strong>${rid}</strong>ID de Trazabilidad<br/>${emision}</div></div>
+    <div class="rp-bd"><div class="rp-bi"><div class="rp-bl">Período</div><div class="rp-bv">${dmy(i.d)} — ${dmy(i.h)}</div></div><div class="rp-bi"><div class="rp-bl">Generado por</div><div class="rp-bv">${esc(c.autor)}</div></div><div class="rp-bi"><div class="rp-bl">Fecha emisión</div><div class="rp-bv">${dmy(hoy)}</div></div><div class="rp-bi"><div class="rp-bl">Total hallazgos</div><div class="rp-bv">${k.total}</div></div></div>`;
+  const pie = `<div class="rp-ft"><span>PUCARA — Sistema de Gestión de Hallazgos RSST</span><span class="rp-n"></span><span>Documento generado automáticamente — ID: ${rid}</span></div><div class="rp-fb"></div>`;
+  const paginas = []; let cont = null;
+  const nueva = () => { const p = document.createElement('div'); p.className = 'rp-page'; p.innerHTML = cab + '<div class="rp-ct"></div>' + pie; host.appendChild(p); paginas.push(p); cont = p.querySelector('.rp-ct'); return cont; };
+  const cabe = () => cont.scrollHeight <= cont.clientHeight + 1;
+  const addHtml = (html) => { const e = document.createElement('div'); e.innerHTML = html; cont.appendChild(e); if (!cabe() && cont.children.length > 1) { e.remove(); nueva(); cont.appendChild(e); } };
+  const addTabla = (titulo, cols, filas, vacio) => {
+    if (!filas.length) return addHtml(`<div class="rp-st">${titulo}</div><p class="rp-p" style="color:#6b7c8f">${vacio}</p>`);
+    const head = `<colgroup>${cols.map(x => `<col style="width:${x[1]}%">`).join('')}</colgroup><thead><tr>${cols.map(x => `<th>${x[0]}</th>`).join('')}</tr></thead>`;
+    const nuevoBloque = (t) => { const w = document.createElement('div'); w.innerHTML = `<div class="rp-st">${t}</div><table class="rp-tb">${head}<tbody></tbody></table>`; cont.appendChild(w); return w; };
+    let w = nuevoBloque(titulo);
+    if (!cabe() && cont.children.length > 1) { w.remove(); nueva(); w = nuevoBloque(titulo); }
+    filas.forEach((f) => {
+      let tb = w.querySelector('tbody'); tb.insertAdjacentHTML('beforeend', f);
+      if (!cabe()) {
+        const tr = tb.lastElementChild; tr.remove();
+        if (!tb.children.length) { w.remove(); nueva(); w = nuevoBloque(titulo); } else { nueva(); w = nuevoBloque(titulo + ' <span style="font-weight:normal;color:#6b7c8f;font-size:10px">(continuación)</span>'); }
+        w.querySelector('tbody').appendChild(tr);
+      }
+    });
+  };
+  nueva();
+  const cerrEnPlazo = i.cer.filter(x => x.cierre_fecha <= x.fecha_limite).length, pctPlazo = i.cer.length ? Math.round(cerrEnPlazo * 100 / i.cer.length) : null, porv = rows.filter(porVencer).length, crit = i.pend.filter(x => est(x) === 'VENCIDO').length;
+  addHtml(`<div class="rp-stats">${[['Total hallazgos', k.total], ['Cerrados', k.cerrados + ' (' + k.pct + '%)'], ['Abiertos', k.abiertos], ['Vencidos', k.vencidos], ['Reportados en el período', i.rep.length], ['Cerrados en el período', i.cer.length]].map(([l, n]) => `<div class="rp-sc"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('')}</div>`);
+  addHtml(`<div class="rp-st">Resumen del período</div><p class="rp-p">Entre el ${dmy(i.d)} y el ${dmy(i.h)} se reportaron <b>${i.rep.length}</b> ${i.rep.length === 1 ? 'hallazgo' : 'hallazgos'} y se cerraron <b>${i.cer.length}</b>. El acumulado del contrato es de <b>${k.total}</b>, con un cierre del <b>${k.pct}%</b>. ${crit ? `Hay <b style="color:#c62828">${crit} ${crit === 1 ? 'hallazgo vencido' : 'hallazgos vencidos'}</b> que ${crit === 1 ? 'requiere' : 'requieren'} gestión prioritaria. ` : 'No hay hallazgos vencidos. '}${porv ? `Además, <b>${porv}</b> ${porv === 1 ? 'vence' : 'vencen'} en los próximos ${POR_VENCER} días. ` : ''}${pctPlazo !== null ? `De los cerrados en el período, el <b>${pctPlazo}%</b> se cerró dentro del plazo.` : ''}</p>`);
+  const dias = (x, y) => Math.round((new Date(y + 'T12:00:00Z') - new Date(x + 'T12:00:00Z')) / 86400000);
+  const barra1 = (t, v, max, col) => `<div class="rp-bar"><div class="t">${esc(t)}</div><div class="r"><div style="width:${v / Math.max(max, 1) * 100}%;background:${col}"></div></div><div class="c">${v}</div></div>`;
+  const leyenda = `<div style="font-size:9px;color:#6b7c8f;margin-top:3px"><span style="color:${COL.CERRADO}">■</span> cerrado &nbsp;<span style="color:${COL.ABIERTO}">■</span> abierto &nbsp;<span style="color:${COL.VENCIDO}">■</span> vencido</div>`;
+  const bloque = (t, h) => `<div style="flex:1;min-width:0"><div class="rp-bl" style="margin-bottom:4px">${t}</div>${h}</div>`;
+  // —— estadísticas ——
+  const lenP = dias(i.d, i.h) + 1, pd = sumaDias(i.d, -lenP), ph = sumaDias(i.d, -1);
+  const repAnt = rows.filter(x => x.fecha_reporte >= pd && x.fecha_reporte <= ph).length, cerAnt = rows.filter(x => x.estado === 'CERRADO' && x.cierre_fecha >= pd && x.cierre_fecha <= ph).length;
+  const delta = (a, b) => a === b ? 'igual que el período anterior' : `${a > b ? '▲' : '▼'} ${Math.abs(a - b)} vs período anterior (${b})`;
+  const cerr = rows.filter(x => x.estado === 'CERRADO' && x.cierre_fecha), tProm = cerr.length ? (cerr.reduce((t, x) => t + Math.max(0, dias(x.fecha_reporte, x.cierre_fecha)), 0) / cerr.length).toFixed(1).replace('.', ',') : '—';
+  const pctPlazoG = cerr.length ? Math.round(cerr.filter(x => x.cierre_fecha <= x.fecha_limite).length * 100 / cerr.length) : null;
+  const ms = []; { let y = +hoy.slice(0, 4), m = +hoy.slice(5, 7); for (let n = 0; n < 6; n++) { ms.unshift(`${y}-${String(m).padStart(2, '0')}`); m--; if (!m) { m = 12; y--; } } }
+  const maxMes = Math.max(...ms.map(q => rows.filter(x => x.fecha_reporte.startsWith(q)).length), 1);
+  const porTarea = Object.entries(rows.reduce((o, x) => { (o[x.tarea] = o[x.tarea] || []).push(x); return o; }, {})).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+  const pend = i.pend, edad = (x) => dias(x.fecha_reporte, hoy), grupos = [['0 a 7 días', (x) => edad(x) <= 7], ['8 a 14 días', (x) => edad(x) > 7 && edad(x) <= 14], ['15 a 30 días', (x) => edad(x) > 14 && edad(x) <= 30], ['Más de 30 días', (x) => edad(x) > 30]];
+  addHtml(`<div class="rp-st">Estadísticas</div><div style="display:flex;gap:10px;margin-bottom:10px">${[['Reportados', i.rep.length, delta(i.rep.length, repAnt)], ['Cerrados', i.cer.length, delta(i.cer.length, cerAnt)], ['Cierre dentro de plazo', pctPlazoG === null ? '—' : pctPlazoG + '%', 'acumulado del contrato'], ['Días promedio de cierre', tProm, 'desde el reporte']].map(([l, n, sub]) => `<div class="rp-sc" style="flex:1"><div class="n" style="font-size:19px">${n}</div><div class="l">${l}</div><div style="font-size:8.5px;color:#6b7c8f;margin-top:2px">${sub}</div></div>`).join('')}</div>
+    <div style="display:flex;gap:24px;margin-bottom:8px">${bloque('Por tipo de hallazgo', ['NC', 'OM'].map(t => rpBarra(TIPO[t], rows.filter(x => x.tipo === t), k.total)).join(''))}${bloque('Por plazo de gestión', [[0, 'Inmediato'], [7, '7 días'], [14, '14 días'], [30, '30 días']].map(([d, t]) => rpBarra(t, rows.filter(x => x.plazo_dias === d), k.total)).join(''))}</div>
+    <div style="display:flex;gap:24px;margin-bottom:8px">${bloque('Reportados por mes (últimos 6)', ms.map(q => rpBarra(`${MES[+q.slice(5, 7) - 1]} ${q.slice(0, 4)}`, rows.filter(x => x.fecha_reporte.startsWith(q)), maxMes)).join(''))}${bloque('Tareas con más hallazgos', porTarea.map(([t, l]) => rpBarra(t.slice(0, 28), l, porTarea[0][1].length)).join(''))}</div>
+    <div style="display:flex;gap:24px">${bloque('Antigüedad de los pendientes', grupos.map(([t, f]) => barra1(t, pend.filter(f).length, Math.max(pend.length, 1), '#d99a00')).join('') || '')}${bloque('Carga en el RSST de casa central', barra1('Cargados', rows.filter(x => x.rsst_cargado).length, Math.max(k.total, 1), COL.CERRADO) + barra1('Sin cargar', k.rsst, Math.max(k.total, 1), '#6a1b9a'))}</div>${leyenda}`);
+  // —— seguimiento de lo abierto ——
+  const respDe = (x) => (x.responsable_correo || x.observador_nombre || 'Sin responsable').trim();
+  const porResp = Object.entries(pend.reduce((o, x) => { (o[respDe(x)] = o[respDe(x)] || []).push(x); return o; }, {})).sort((a, b) => b[1].filter(x => est(x) === 'VENCIDO').length - a[1].filter(x => est(x) === 'VENCIDO').length || b[1].length - a[1].length);
+  addTabla('Seguimiento: pendientes por responsable', [['Responsable', 36], ['Pendientes', 14], ['Vencidos', 14], ['Por vencer', 14], ['Próximo límite', 22]],
+    porResp.map(([r, l]) => { const v = l.filter(x => est(x) === 'VENCIDO').length, pv = l.filter(porVencer).length, prox = l.map(x => x.fecha_limite).sort()[0]; return `<tr class="${v ? 'v' : ''}"><td><b>${esc(r)}</b></td><td>${l.length}</td><td style="font-weight:bold;color:${v ? COL.VENCIDO : '#444'}">${v}</td><td>${pv}</td><td>${dmy(prox)}${prox < hoy ? ' <span style="color:' + COL.VENCIDO + '">(vencido)</span>' : ''}</td></tr>`; }), 'No hay hallazgos pendientes: no se requiere seguimiento.');
+  const orden = pend.slice().sort((a, b) => (a.fecha_limite > b.fecha_limite ? 1 : -1));
+  const accion = (x) => est(x) === 'VENCIDO' ? 'Plazo vencido: cerrar con evidencia o solicitar ampliación justificada.' : porVencer(x) ? `Vence en ${x.dias_restantes === 0 ? 'el día' : x.dias_restantes + ' día(s)'}: confirmar cierre antes del ${dmy(x.fecha_limite)}.` : 'En plazo: verificar avance.';
+  addTabla(`Seguimiento: detalle de pendientes por urgencia (${pend.length})`, [['N°', 9], ['Hallazgo y acción acordada', 31], ['Responsable', 15], ['Límite', 10], ['Situación', 12], ['Último avance / siguiente paso', 23]],
+    orden.map(x => { const v = est(x) === 'VENCIDO', a = c.avances[x.id]; return `<tr class="${v ? 'v' : ''}"><td><b>${esc(x.numero)}</b><br>${x.tipo}</td><td>${esc(x.descripcion)}<div style="color:#35506e;margin-top:3px"><b>Acción:</b> ${esc(x.acciones) || '—'}</div></td><td>${esc(respDe(x))}</td><td>${dmy(x.fecha_limite)}${x.prorroga_dias ? `<br><span style="color:#4527a0">ampliado +${x.prorroga_dias} d</span>` : ''}</td><td style="font-weight:bold;color:${COL[est(x)]}">${v ? 'VENCIDO<br><span style="font-weight:normal">' + -x.dias_restantes + ' d de atraso</span>' : x.dias_restantes === 0 ? 'Vence hoy' : 'Vence en ' + x.dias_restantes + ' d'}</td><td>${a ? `<i style="color:#444">${dmy(String(a.fecha).slice(0, 10))}: ${esc(a.texto).slice(0, 150)}</i>` : '<i style="color:#c62828">Sin avances registrados</i>'}<div style="margin-top:3px;color:#35506e">${accion(x)}</div></td></tr>`; }), 'No hay hallazgos pendientes.');
+  // —— detalle del período ——
+  const COLS = [['N°', 10], ['Reporte', 10], ['Tipo', 6], ['Tarea', 17], ['Hallazgo', 31], ['Plazo', 8], ['Límite', 10], ['Estado', 12]];
+  const fila = (x) => { const v = est(x) === 'VENCIDO'; return `<tr class="${v ? 'v' : ''}"><td><b>${esc(x.numero)}</b></td><td>${dmy(x.fecha_reporte)}</td><td>${x.tipo}</td><td>${esc(x.tarea)}</td><td>${esc(x.descripcion)}</td><td>${x.plazo_dias === 0 ? 'Inmediato' : x.plazo_dias + ' d' + (x.prorroga_dias ? ' +' + x.prorroga_dias : '')}</td><td>${dmy(x.fecha_limite)}</td><td style="font-weight:bold;color:${COL[est(x)]}">${est(x)}${v ? `<br><span style="font-weight:normal">${-x.dias_restantes} d de atraso</span>` : ''}${x.estado === 'CERRADO' ? `<br><span style="font-weight:normal;color:#444">cierre ${dmy(x.cierre_fecha)}</span>` : ''}</td></tr>`; };
+  addTabla(`Hallazgos reportados en el período (${i.rep.length})`, COLS, i.rep.map(fila), 'No se reportaron hallazgos en el período.');
+  addTabla(`Hallazgos cerrados en el período (${i.cer.length})`, COLS, i.cer.map(fila), 'No se cerraron hallazgos en el período.');
+  // —— registro fotográfico ——
+  const conFotos = [...new Map([...i.rep, ...i.cer, ...orden].map(x => [x.id, x])).values()].sort((a, b) => (a.numero > b.numero ? 1 : -1));
+  if (conFotos.length) {
+    addHtml('<div class="rp-st">Registro fotográfico</div><p class="rp-p" style="color:#6b7c8f;font-size:10px">Vista reducida de las fotos de cada hallazgo y de su cierre; los originales están en OneDrive (30.- REPORTABILIDAD RSST).</p>');
+    conFotos.forEach((x) => {
+      const mm = c.minis[x.id] || {}, fo = [...(x.evidencia || []).map(n => ['Hallazgo', n]), ...(x.cierre_evidencia || []).map(n => ['Cierre', n])].slice(0, 6);
+      const imgs = fo.map(([t, n]) => `<div style="width:31.5%;margin:0 1% 6px 0"><div style="height:118px;background:#f0f4f8;border:1px solid #d0dce8;border-radius:5px;overflow:hidden;display:flex;align-items:center;justify-content:center">${mm[n] ? `<img src="${mm[n]}" style="max-width:100%;max-height:118px;display:block"/>` : '<span style="color:#9aa8b8;font-size:9px">sin vista previa</span>'}</div><div style="font-size:8.5px;color:#6b7c8f;margin-top:2px">${t} · ${esc(n.replace('.jpg', ''))}</div></div>`).join('');
+      addHtml(`<div style="border:1px solid #e1e8f0;border-radius:7px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:10.5px;margin-bottom:5px"><b style="color:#1a3a5c">${esc(x.numero)} · ${TIPO[x.tipo]} · ${esc(x.tarea)}</b><b style="color:${COL[est(x)]}">${est(x)}</b></div><div style="font-size:10px;margin-bottom:6px">${esc(x.descripcion).slice(0, 220)}</div><div style="display:flex;flex-wrap:wrap">${imgs || '<span style="color:#9aa8b8;font-size:9px">Sin fotos registradas</span>'}</div></div>`);
+    });
+  }
+  paginas.forEach((p, n) => { p.querySelector('.rp-n').textContent = `Página ${n + 1} de ${paginas.length}`; });
+  host.style.cssText = 'width:816px;background:#fff'; return host;
+}
 async function pdfBlob() {
-  await cargarPDF(); const i = datosInforme(), cont = document.createElement('div'); cont.style.cssText = 'width:760px;background:#fff;padding:6px'; cont.innerHTML = htmlInforme(i);
-  const w = html2pdf().set({ margin: [8, 8, 8, 8], image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 2, backgroundColor: '#fff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(cont);
-  return { blob: await w.outputPdf('blob'), i };
+  await cargarPDF(); const i = datosInforme(); const logoP = await logoURL('hallazgos-logo-pucara.png');
+  const avances = {};   // último avance de cada pendiente
+  if (hayAvances && i.pend.length) { try { const r = await sb.from('hallazgos_avances').select('hallazgo_id,fecha,texto,tipo').in('hallazgo_id', i.pend.map(x => x.id)).order('fecha'); (r.data || []).forEach(a => { avances[a.hallazgo_id] = a; }); } catch {} }
+  const minis = {};   // vistas reducidas de las fotos (están en la base; los originales en OneDrive)
+  if (hayMini) { const ids = [...new Set([...i.rep, ...i.cer, ...i.pend].map(x => x.id))]; for (let n = 0; n < ids.length; n += 6) { try { const r = await sb.from('hallazgos').select('id,miniaturas').in('id', ids.slice(n, n + 6)); (r.data || []).forEach(x => { minis[x.id] = x.miniaturas || {}; }); } catch {} } }
+  await document.fonts.ready;
+  const host = await construirInforme(i, { logoP, avances, minis, autor: nombre || user.email, id: idInforme() }), clon = host.cloneNode(true); host.remove(); clon.style.cssText = 'width:816px;background:#fff';
+  const blob = await html2pdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.88 }, html2canvas: { scale: 1.7, backgroundColor: '#fff', windowWidth: 816 }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['css'] } }).from(clon).outputPdf('blob');
+  return { blob, i };
 }
 const nombreArch = (i, ext) => `Informe_Hallazgos_RN-2003_${i.d}_a_${i.h}.${ext}`;
 async function bajar(blob, nombre) {

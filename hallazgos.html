@@ -226,7 +226,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-19.3';
+const VERSION = '2026-12-19.4';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -720,6 +720,7 @@ async function detalle(id) {
     <div id="d-err"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
       <button class="sec" onclick="cerrarModal('m-det')">Volver</button>
+      <button class="sec" id="b-pdfh" onclick="informeHallazgo(${h.id})">📄 Informe PDF</button>
       ${puedeEditar ? `<button class="sec" onclick="cerrarModal('m-det');abrirForm(${h.id})">Editar</button>` : ''}
       ${h.estado === 'ABIERTO' && puedeEditar ? `<button class="verde" onclick="abrirCierre(${h.id})">Cerrar hallazgo</button>` : ''}
       ${h.estado === 'CERRADO' && gestiona() ? `<button class="sec" onclick="reabrir(${h.id})">Reabrir</button>` : ''}
@@ -831,10 +832,10 @@ async function logoURL(f) {
   try { const b = await (await fetch(f)).blob(); return _logos[f] = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(''); r.readAsDataURL(b); }); } catch { return ''; }
 }
 const RP_CSS = `.rp-page{width:816px;height:1056px;display:flex;flex-direction:column;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#222;font-size:11px;box-sizing:border-box;overflow:hidden;position:relative;page-break-after:always}
-.rp-page *{box-sizing:border-box;margin:0;padding:0}.rp-page:last-child{page-break-after:auto}
+.rp-page *{box-sizing:border-box;margin:0;padding:0;font-feature-settings:normal;font-variant-numeric:normal;letter-spacing:normal;text-rendering:auto;-webkit-font-smoothing:auto}.rp-page:last-child{page-break-after:auto}
 .rp-fr{background:#2980b9;height:6px;flex:none}.rp-hd{background:#1a3a5c;padding:18px 32px;display:flex;align-items:center;gap:20px;flex:none}
 .rp-logo{background:#fff;border-radius:8px;padding:7px 12px;flex:none}.rp-logo img{height:44px;display:block}
-.rp-hi{flex:1;color:#fff}.rp-hi h1{font-size:19px;letter-spacing:.5px;margin-bottom:3px}.rp-hi p{font-size:10.5px;color:#a0c4e0;margin-top:2px}
+.rp-hi{flex:1;color:#fff}.rp-hi h1{font-size:17px;margin-bottom:3px;font-family:Arial,Helvetica,sans-serif!important;font-weight:bold}.rp-hi p{font-size:10.5px;color:#a0c4e0;margin-top:2px}
 .rp-id{text-align:right;color:#a0c4e0;font-size:10px;line-height:1.6}.rp-id strong{color:#5aa9e6;font-size:12px;display:block}
 .rp-bd{background:#f0f4f8;border-bottom:2px solid #2980b9;padding:11px 32px;display:flex;flex:none}
 .rp-bi{flex:1;border-right:1px solid #d0dce8;padding:0 14px}.rp-bi:first-child{padding-left:0}.rp-bi:last-child{border-right:none}
@@ -850,11 +851,11 @@ const RP_CSS = `.rp-page{width:816px;height:1056px;display:flex;flex-direction:c
 .rp-p{font-size:11.5px;line-height:1.6;margin:2px 0 10px}`;
 function idInforme() { const d = new Date(), q = (n) => String(n).padStart(2, '0'); return `INF-${d.getFullYear()}${q(d.getMonth() + 1)}${q(d.getDate())}-${q(d.getHours())}${q(d.getMinutes())}${q(d.getSeconds())}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
 const rpBarra = (t, l, max) => `<div class="rp-bar"><div class="t">${esc(t)}</div><div class="r">${[['CERRADO', l.filter(x => est(x) === 'CERRADO').length], ['ABIERTO', l.filter(x => est(x) === 'ABIERTO').length], ['VENCIDO', l.filter(x => est(x) === 'VENCIDO').length]].filter(x => x[1]).map(x => `<div style="width:${x[1] / Math.max(max, 1) * 100}%;background:${COL[x[0]]}"></div>`).join('')}</div><div class="c">${l.length}</div></div>`;
-async function construirInforme(i, c) {
-  const k = i.k, hoy = hoyISO(), host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:816px;background:#fff'; host.innerHTML = `<style>${RP_CSS}</style>`; document.body.appendChild(host);
-  const emision = new Intl.DateTimeFormat('es-CL', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date()), per = `${dmy(i.d)} al ${dmy(i.h)}`, rid = c.id;
-  const cab = `<div class="rp-fr"></div><div class="rp-hd"><div class="rp-logo">${c.logoP ? `<img src="${c.logoP}"/>` : ''}</div><div class="rp-hi"><h1>INFORME DE GESTIÓN DE HALLAZGOS RSST</h1><p>Servicio de Saneamiento de Taludes, Quebradas y Desagüe Mina - Superintendencia de Geotécnia</p><p style="margin-top:4px">Contrato QB-108-2024 · Teck QB · Centro de costo RN-2003 · Período: ${per}</p></div><div class="rp-id"><strong>${rid}</strong>ID de Trazabilidad<br/>${emision}</div></div>
-    <div class="rp-bd"><div class="rp-bi"><div class="rp-bl">Período</div><div class="rp-bv">${dmy(i.d)} — ${dmy(i.h)}</div></div><div class="rp-bi"><div class="rp-bl">Generado por</div><div class="rp-bv">${esc(c.autor)}</div></div><div class="rp-bi"><div class="rp-bl">Fecha emisión</div><div class="rp-bv">${dmy(hoy)}</div></div><div class="rp-bi"><div class="rp-bl">Total hallazgos</div><div class="rp-bv">${k.total}</div></div></div>`;
+function crearDocRP(cfg) {
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:816px;background:#fff'; host.innerHTML = `<style>${RP_CSS}</style>`; document.body.appendChild(host);
+  const emision = new Intl.DateTimeFormat('es-CL', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date()), rid = cfg.rid;
+  const cab = `<div class="rp-fr"></div><div class="rp-hd"><div class="rp-logo">${cfg.logoP ? `<img src="${cfg.logoP}"/>` : ''}</div><div class="rp-hi"><h1>${cfg.titulo}</h1><p>Servicio de Saneamiento de Taludes, Quebradas y Desagüe Mina - Superintendencia de Geotécnia</p>${cfg.linea.split('|').map((t, n) => `<p style="margin-top:${n ? 1 : 4}px;white-space:nowrap">${t}</p>`).join('')}</div><div class="rp-id"><strong>${rid}</strong>ID de Trazabilidad<br/>${emision}</div></div>
+    <div class="rp-bd">${cfg.bandas.map(([l, v]) => `<div class="rp-bi"><div class="rp-bl">${l}</div><div class="rp-bv">${v}</div></div>`).join('')}</div>`;
   const pie = `<div class="rp-ft"><span>PUCARA — Sistema de Gestión de Hallazgos RSST</span><span class="rp-n"></span><span>Documento generado automáticamente — ID: ${rid}</span></div><div class="rp-fb"></div>`;
   const paginas = []; let cont = null;
   const nueva = () => { const p = document.createElement('div'); p.className = 'rp-page'; p.innerHTML = cab + '<div class="rp-ct"></div>' + pie; host.appendChild(p); paginas.push(p); cont = p.querySelector('.rp-ct'); return cont; };
@@ -876,6 +877,23 @@ async function construirInforme(i, c) {
     });
   };
   nueva();
+  const fin = () => { paginas.forEach((p, n) => { p.querySelector('.rp-n').textContent = `Página ${n + 1} de ${paginas.length}`; }); return host; };
+  return { addHtml, addTabla, fin };
+}
+// cada página se convierte por separado en una imagen de hoja carta completa (así nada se corta ni se desplaza)
+async function paginasAPdf(host) {
+  await cargarPDF(); const opt = { margin: 0, image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 1.7, backgroundColor: '#fff', windowWidth: 816, scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' } };
+  const pgs = [...host.querySelectorAll('.rp-page')]; let pdf = null;
+  for (const p of pgs) {
+    if (!pdf) { pdf = await html2pdf().set(opt).from(p).toPdf().get('pdf'); while (pdf.getNumberOfPages() > 1) pdf.deletePage(pdf.getNumberOfPages()); continue; }
+    const cv = await html2pdf().set(opt).from(p).toCanvas().get('canvas'); pdf.addPage('letter', 'portrait'); pdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 8.5, 11);
+  }
+  host.remove(); return pdf.output('blob');
+}
+async function construirInforme(i, c) {
+  const k = i.k, hoy = hoyISO(), per = `${dmy(i.d)} al ${dmy(i.h)}`;
+  const { addHtml, addTabla, fin } = crearDocRP({ titulo: 'INFORME DE GESTIÓN DE HALLAZGOS RSST', linea: `Contrato QB-108-2024 · Teck QB · Centro de costo RN-2003|Período: ${per}`, rid: c.id, logoP: c.logoP,
+    bandas: [['Período', `${dmy(i.d)} — ${dmy(i.h)}`], ['Generado por', esc(c.autor)], ['Fecha emisión', dmy(hoy)], ['Total hallazgos', k.total]] });
   const cerrEnPlazo = i.cer.filter(x => x.cierre_fecha <= x.fecha_limite).length, pctPlazo = i.cer.length ? Math.round(cerrEnPlazo * 100 / i.cer.length) : null, porv = rows.filter(porVencer).length, crit = i.pend.filter(x => est(x) === 'VENCIDO').length;
   addHtml(`<div class="rp-stats">${[['Total hallazgos', k.total], ['Cerrados', k.cerrados + ' (' + k.pct + '%)'], ['Abiertos', k.abiertos], ['Vencidos', k.vencidos], ['Reportados en el período', i.rep.length], ['Cerrados en el período', i.cer.length]].map(([l, n]) => `<div class="rp-sc"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('')}</div>`);
   addHtml(`<div class="rp-st">Resumen del período</div><p class="rp-p">Entre el ${dmy(i.d)} y el ${dmy(i.h)} se reportaron <b>${i.rep.length}</b> ${i.rep.length === 1 ? 'hallazgo' : 'hallazgos'} y se cerraron <b>${i.cer.length}</b>. El acumulado del contrato es de <b>${k.total}</b>, con un cierre del <b>${k.pct}%</b>. ${crit ? `Hay <b style="color:#c62828">${crit} ${crit === 1 ? 'hallazgo vencido' : 'hallazgos vencidos'}</b> que ${crit === 1 ? 'requiere' : 'requieren'} gestión prioritaria. ` : 'No hay hallazgos vencidos. '}${porv ? `Además, <b>${porv}</b> ${porv === 1 ? 'vence' : 'vencen'} en los próximos ${POR_VENCER} días. ` : ''}${pctPlazo !== null ? `De los cerrados en el período, el <b>${pctPlazo}%</b> se cerró dentro del plazo.` : ''}</p>`);
@@ -921,8 +939,7 @@ async function construirInforme(i, c) {
       addHtml(`<div style="border:1px solid #e1e8f0;border-radius:7px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:10.5px;margin-bottom:5px"><b style="color:#1a3a5c">${esc(x.numero)} · ${TIPO[x.tipo]} · ${esc(x.tarea)}</b><b style="color:${COL[est(x)]}">${est(x)}</b></div><div style="font-size:10px;margin-bottom:6px">${esc(x.descripcion).slice(0, 220)}</div><div style="display:flex;flex-wrap:wrap">${imgs || '<span style="color:#9aa8b8;font-size:9px">Sin fotos registradas</span>'}</div></div>`);
     });
   }
-  paginas.forEach((p, n) => { p.querySelector('.rp-n').textContent = `Página ${n + 1} de ${paginas.length}`; });
-  host.style.cssText = 'width:816px;background:#fff'; return host;
+  return fin();
 }
 async function pdfBlob() {
   const tema = document.documentElement.dataset.tema; delete document.documentElement.dataset.tema;   // el PDF siempre sale en claro
@@ -935,9 +952,47 @@ async function pdfBlob0() {
   const minis = {};   // vistas reducidas de las fotos (están en la base; los originales en OneDrive)
   if (hayMini) { const ids = [...new Set([...i.rep, ...i.cer, ...i.pend].map(x => x.id))]; for (let n = 0; n < ids.length; n += 6) { try { const r = await sb.from('hallazgos').select('id,miniaturas').in('id', ids.slice(n, n + 6)); (r.data || []).forEach(x => { minis[x.id] = x.miniaturas || {}; }); } catch {} } }
   await document.fonts.ready;
-  const host = await construirInforme(i, { logoP, avances, minis, autor: nombre || user.email, id: idInforme() }), clon = host.cloneNode(true); host.remove(); clon.style.cssText = 'width:816px;background:#fff';
-  const blob = await html2pdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.88 }, html2canvas: { scale: 1.7, backgroundColor: '#fff', windowWidth: 816 }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['css'] } }).from(clon).outputPdf('blob');
-  return { blob, i };
+  const host = await construirInforme(i, { logoP, avances, minis, autor: nombre || user.email, id: idInforme() });
+  return { blob: await paginasAPdf(host), i };
+}
+
+// —— informe de un solo hallazgo (mismo formato de los reportes de monitoreo, con fotos y bitácora) ——
+async function pdfHallazgo(id) {
+  const tema = document.documentElement.dataset.tema; delete document.documentElement.dataset.tema;
+  try { return await pdfHallazgo0(id); } finally { if (tema) document.documentElement.dataset.tema = tema; }
+}
+async function pdfHallazgo0(id) {
+  await cargarPDF(); const h = rows.find(x => x.id === id); if (!h) throw new Error('Hallazgo no encontrado');
+  const logoP = await logoURL('hallazgos-logo-pucara.png');
+  const [hi, av, mm] = await Promise.all([sb.from('hallazgos_historial').select('*').eq('hallazgo_id', id).order('fecha'), hayAvances ? sb.from('hallazgos_avances').select('*').eq('hallazgo_id', id).order('fecha') : { data: [] }, hayMini ? sb.from('hallazgos').select('miniaturas').eq('id', id).maybeSingle() : { data: null }]);
+  const minis = mm.data?.miniaturas || {}; await document.fonts.ready;
+  const d = new Date(), q = (n) => String(n).padStart(2, '0'), rid = `RPT-${d.getFullYear()}${q(d.getMonth() + 1)}${q(d.getDate())}-${q(d.getHours())}${q(d.getMinutes())}${q(d.getSeconds())}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const e = est(h), cuando = (x) => new Intl.DateTimeFormat('es-CL', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date(x));
+  const { addHtml, addTabla, fin } = crearDocRP({ titulo: 'REPORTE DE HALLAZGO RSST', linea: `Contrato QB-108-2024 · Teck QB · Centro de costo RN-2003|${esc(h.tarea)}`, rid, logoP,
+    bandas: [['N° de hallazgo', esc(h.numero)], ['Tipo', TIPO[h.tipo]], ['Estado', `<span style="color:${COL[e]}">${e}</span>`], ['Fecha del reporte', dmy(h.fecha_reporte)]] });
+  const sit = e === 'CERRADO' ? 'Cerrado' : e === 'VENCIDO' ? `${-h.dias_restantes} d de atraso` : h.dias_restantes === 0 ? 'Vence hoy' : `Vence en ${h.dias_restantes} d`;
+  addHtml(`<div class="rp-stats">${[['Plazo de gestión', h.plazo_dias === 0 ? 'Inmediato' : h.plazo_dias + ' días' + (h.prorroga_dias ? ' +' + h.prorroga_dias : '')], ['Fecha límite', dmy(h.fecha_limite)], ['Situación', `<span style="color:${COL[e]}">${sit}</span>`]].map(([l, n]) => `<div class="rp-sc"><div class="n" style="font-size:19px">${n}</div><div class="l">${l}</div></div>`).join('')}</div>`);
+  const kv = (l, v) => `<tr><td style="width:26%;font-weight:bold;color:#1a3a5c;background:#f6f9fc">${l}</td><td>${v || '—'}</td></tr>`, br = (t) => esc(t).replace(/\n/g, '<br>');
+  addHtml(`<div class="rp-st">Datos del hallazgo</div><table class="rp-tb" style="font-size:10.5px"><tbody>${kv('Tarea', esc(h.tarea))}${kv('Hallazgo', br(h.descripcion))}${kv('Acciones a tomar', br(h.acciones))}${kv('Observador', esc(h.observador_nombre))}${kv('Responsable', esc(h.responsable_correo))}${kv('Área / centro de costo', esc(h.area_negocio) + ' · ' + esc(h.centro_costo))}${kv('Registro en RSST (casa central)', h.rsst_cargado ? 'Cargado el ' + dmy(h.rsst_fecha) + (h.rsst_referencia ? ' · ref. ' + esc(h.rsst_referencia) : '') : 'Pendiente de carga')}</tbody></table>`);
+  const fotos = (titulo, lista, etq) => {
+    if (!(lista || []).length) return;
+    for (let n = 0; n < lista.length; n += 2) addHtml(`${n === 0 ? `<div class="rp-st">${titulo}</div>` : ''}<div style="display:flex;gap:12px;margin-bottom:10px">${lista.slice(n, n + 2).map((nom, j) => `<div style="flex:1;min-width:0"><div style="height:215px;background:#f0f4f8;border:1px solid #d0dce8;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center">${minis[nom] ? `<img src="${minis[nom]}" style="max-width:100%;max-height:215px;display:block"/>` : '<span style="color:#9aa8b8;font-size:9.5px;text-align:center;padding:10px">Vista previa no disponible<br>(el original está en OneDrive)</span>'}</div><div style="font-size:9px;color:#6b7c8f;margin-top:3px">${etq} ${n + j + 1} · ${esc(nom.replace('.jpg', ''))}</div></div>`).join('')}${lista.slice(n, n + 2).length === 1 ? '<div style="flex:1"></div>' : ''}</div>`);
+  };
+  fotos('Evidencia fotográfica del hallazgo', h.evidencia, 'Foto');
+  if (h.estado === 'CERRADO') {
+    addHtml(`<div class="rp-st">Cierre del hallazgo</div><table class="rp-tb" style="font-size:10.5px"><tbody>${kv('Fecha de cierre', dmy(h.cierre_fecha) + (h.cierre_fecha <= h.fecha_limite ? ' <span style="color:' + COL.CERRADO + '">(dentro del plazo)</span>' : ' <span style="color:' + COL.VENCIDO + '">(fuera del plazo)</span>'))}${kv('Descripción del cierre', br(h.cierre_descripcion))}${kv('Cerrado por', esc(h.cerrado_por))}</tbody></table>`);
+    fotos('Evidencia fotográfica del cierre', h.cierre_evidencia, 'Foto de cierre');
+  }
+  const mov = [...(hi.data || []).map(x => ({ f: x.fecha, t: x.accion, d: x.detalle, u: x.usuario_nombre || 'sistema' })), ...(av.data || []).map(x => ({ f: x.fecha, t: x.tipo === 'AMPLIACION' ? 'Plazo ampliado +' + x.dias + ' días' : 'Avance', d: x.texto, u: x.usuario_nombre || '—' }))].sort((a, b) => new Date(a.f) - new Date(b.f));
+  addTabla('Seguimiento y bitácora', [['Fecha y hora', 17], ['Movimiento', 19], ['Detalle', 46], ['Registrado por', 18]], mov.map(x => `<tr><td>${cuando(x.f)}</td><td><b>${esc(x.t)}</b></td><td>${br(x.d)}</td><td>${esc(x.u)}</td></tr>`), 'Sin movimientos registrados.');
+  if (e !== 'CERRADO') addHtml(`<div class="rp-st">Acción de seguimiento</div><p class="rp-p">${e === 'VENCIDO' ? '<b style="color:#c62828">Plazo vencido.</b> Cerrar el hallazgo con evidencia fotográfica o solicitar una ampliación de plazo justificada.' : `Hallazgo abierto con fecha límite <b>${dmy(h.fecha_limite)}</b> (${sit.toLowerCase()}). Confirmar el cierre dentro del plazo y registrar los avances en el sistema.`}</p>`);
+  return { blob: await paginasAPdf(fin()), h };
+}
+async function informeHallazgo(id) {
+  const b = $('b-pdfh'); if (b) { b.disabled = true; b.textContent = 'Generando…'; }
+  try { const { blob, h } = await pdfHallazgo(id); await bajar(blob, `Reporte_Hallazgo_${h.numero}.pdf`); }
+  catch (e) { toast('No se pudo generar el PDF: ' + (e.message || e)); }
+  finally { if (b) { b.disabled = false; b.textContent = '📄 Informe PDF'; } }
 }
 const nombreArch = (i, ext) => `Informe_Hallazgos_RN-2003_${i.d}_a_${i.h}.${ext}`;
 async function bajar(blob, nombre) {

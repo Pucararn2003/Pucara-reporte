@@ -24,7 +24,7 @@
 :root{--n9:#0b2239;--n8:#12304f;--n7:#1a3a5c;--az:#1a73b8;--az2:#5aa9e6;--rojo:#c62828;--verde:#2e7d32;--amb:#d99a00;--mor:#6a1b9a;--tx:#1b2733;--gris:#6b7c8f;--borde:#e1e7ef;--bg:#f1f4f9;
   --sombra:0 1px 2px rgba(15,40,70,.06),0 10px 28px rgba(15,40,70,.07);--serif:Georgia,"Times New Roman",serif}
 /* —— modo oscuro (terreno): se invierte la página y se re-invierten fotos, encabezado y gráficos de color —— */
-html[data-tema=oscuro]{filter:invert(.92) hue-rotate(180deg);background:#fff;color-scheme:dark}
+html[data-tema=oscuro]{filter:invert(.92) hue-rotate(180deg);background:#fff}
 html[data-tema=oscuro] img,html[data-tema=oscuro] header,html[data-tema=oscuro] .hero,html[data-tema=oscuro] #login,html[data-tema=oscuro] video,html[data-tema=oscuro] .rp-page,html[data-tema=oscuro] canvas{filter:invert(1) hue-rotate(180deg)}
 html[data-tema=oscuro] header img{filter:none}
 html{scroll-behavior:smooth}
@@ -143,7 +143,8 @@ header{padding-top:calc(10px + var(--safe-t))} nav{top:calc(55px + var(--safe-t)
 button,.chip,select,input:not([type=checkbox]){min-height:44px}
 input,select,textarea{font-size:16px;-webkit-appearance:none;appearance:none}
 select{background-image:linear-gradient(45deg,transparent 50%,#6b7c8f 50%),linear-gradient(135deg,#6b7c8f 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
-input[type=date],input[type=time]{display:block;min-height:46px;text-align:left}
+input[type=date],input[type=time]{display:block;min-height:46px;text-align:left;cursor:pointer}
+input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.75;width:22px;height:22px;padding:4px}
 input[type=checkbox]{-webkit-appearance:checkbox;appearance:auto}
 input[type=file]{padding:9px;min-height:0;font-size:14px}
 :focus-visible{outline:3px solid rgba(26,115,184,.5);outline-offset:2px}
@@ -226,7 +227,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-19.7';
+const VERSION = '2026-12-19.8';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -512,6 +513,8 @@ const nFotos = (l, minis = {}) => {
 };
 let hayMini = true;   // si la columna "miniaturas" aún no existe en la base, se guarda igual sin ellas
 
+// en el computador, un clic en cualquier parte del campo de fecha abre el calendario (no solo en el ícono)
+document.addEventListener('click', (e) => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'date' && !t.readOnly && !t.disabled && t.showPicker) { try { t.showPicker(); } catch {} } });
 function pintarTema() { const o = document.documentElement.dataset.tema === 'oscuro', b = $('b-tema'); if (b) b.textContent = o ? '☀️' : '🌙'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = o ? '#0b2239' : '#1a3a5c'; }
 function alternarTema() { const o = document.documentElement.dataset.tema === 'oscuro'; if (o) delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = 'oscuro'; try { localStorage.setItem('hz_tema', o ? 'claro' : 'oscuro'); } catch {} pintarTema(); }
 pintarTema();

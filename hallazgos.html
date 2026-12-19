@@ -125,6 +125,8 @@ input,select,textarea{font-size:16px;line-height:1.35;border-color:#d3dce8}
 .dato{font-size:14.5px} .dato b{color:var(--n7)}
 .modal h2{font-size:24px;letter-spacing:-.012em}
 .hb b,.leyenda b{font-variant-numeric:lining-nums tabular-nums;font-weight:650}
+.b.ampl{background:#e8e3f7;color:#4527a0} .b.avs{background:#e7f1fb;color:#0d5a9c;text-transform:none;letter-spacing:0;font-size:11.5px}
+.card.segui{background:#f5f8fc;border-color:#d5e1ef} .hist p.pa{border-left:3px solid #7e57c2;padding-left:8px;margin-left:-11px} .hist p.pv{border-left:3px solid var(--az);padding-left:8px;margin-left:-11px}
 .sk{background:linear-gradient(90deg,#e8edf4,#f6f8fc,#e8edf4);background-size:200% 100%;animation:brillo 1.3s linear infinite;border-radius:16px} .sk.k{height:96px} @keyframes brillo{to{background-position:-200% 0}}
 /* ═══ Adaptación a teléfonos (Android/iOS), tablets y PC ═══ */
 :root{--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
@@ -218,7 +220,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-18.9';
+const VERSION = '2026-12-18.10';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -344,7 +346,7 @@ const leyendaEstados = '<div style="display:flex;gap:12px;font-size:12px;color:v
 /* ───── tablero (pestaña Resumen) ───── */
 function itemHTML(h) {
   const d = est(h) === 'VENCIDO' ? `Venció hace ${-h.dias_restantes} día(s)` : est(h) === 'ABIERTO' ? (h.dias_restantes === 0 ? 'Vence hoy' : `Vence en ${h.dias_restantes} día(s)`) : `Cerrado ${dmy(h.cierre_fecha)}`;
-  return `<div class="item ${est(h)}" onclick="detalle(${h.id})"><div class="t"><b>${esc(h.numero)}</b><span class="b ${h.tipo}">${h.tipo === 'NC' ? 'No Conformidad' : 'Oport. de Mejora'}</span><span class="b ${est(h)}">${est(h)}</span>${porVencer(h) ? '<span class="b porv">por vencer</span>' : ''}${h.rsst_cargado ? '<span class="b rsst">RSST ✓</span>' : ''}</div>
+  return `<div class="item ${est(h)}" onclick="detalle(${h.id})"><div class="t"><b>${esc(h.numero)}</b><span class="b ${h.tipo}">${h.tipo === 'NC' ? 'No Conformidad' : 'Oport. de Mejora'}</span><span class="b ${est(h)}">${est(h)}</span>${porVencer(h) ? '<span class="b porv">por vencer</span>' : ''}${h.rsst_cargado ? '<span class="b rsst">RSST ✓</span>' : ''}${h.prorroga_dias > 0 ? `<span class="b ampl">Ampliado +${h.prorroga_dias} d</span>` : ''}${h.n_avances > 0 ? `<span class="b avs">💬 ${h.n_avances}</span>` : ''}</div>
     <div class="d">${esc(h.descripcion)}</div><div class="m">${esc(h.tarea)} · reportado ${dmy(h.fecha_reporte)} · límite ${dmy(h.fecha_limite)} · ${d}</div></div>`;
 }
 function pintarResumen() {
@@ -454,7 +456,7 @@ function ampliar(src) { $('img-grande').src = src; $('m-img').classList.add('on'
    (Exportar-Adjuntos.ps1) las archiva en OneDrive: 30.- REPORTABILIDAD RSST \ AÑO \ MES \ NN título fecha */
 const aB64 = (blob) => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
 async function archivar(h, nuevas) {   // h = fila del hallazgo; nuevas = [{blob, nombre}] (puede ir vacío: solo actualiza los datos)
-  const datos = { version: 1, numero: h.numero, fecha_reporte: h.fecha_reporte, tarea: h.tarea, tipo: h.tipo, descripcion: h.descripcion, acciones: h.acciones, plazo_dias: h.plazo_dias, fecha_limite: h.fecha_limite,
+  const datos = { version: 1, numero: h.numero, fecha_reporte: h.fecha_reporte, tarea: h.tarea, tipo: h.tipo, descripcion: h.descripcion, acciones: h.acciones, plazo_dias: h.plazo_dias, prorroga_dias: h.prorroga_dias || 0, fecha_limite: h.fecha_limite,
     estado: h.estado, observador_nombre: h.observador_nombre, responsable_correo: h.responsable_correo, evidencia: h.evidencia, cierre_fecha: h.cierre_fecha, cierre_descripcion: h.cierre_descripcion,
     cierre_evidencia: h.cierre_evidencia, cerrado_por: h.cerrado_por, rsst_cargado: h.rsst_cargado, rsst_fecha: h.rsst_fecha, rsst_referencia: h.rsst_referencia };
   const pref = 'Hallazgo_RSST_' + h.numero + '__';
@@ -645,14 +647,16 @@ async function guardarForm() {
 async function detalle(id) {
   const h = rows.find(x => x.id === id); if (!h) return;
   $('det').innerHTML = '<div class="vacio">Cargando…</div>'; $('m-det').classList.add('on');
-  const [hi, mm] = await Promise.all([sb.from('hallazgos_historial').select('*').eq('hallazgo_id', id).order('fecha'), hayMini ? sb.from('hallazgos').select('miniaturas').eq('id', id).maybeSingle() : { data: null }]);
+  const [hi, av, mm] = await Promise.all([sb.from('hallazgos_historial').select('*').eq('hallazgo_id', id).order('fecha'), hayAvances ? sb.from('hallazgos_avances').select('*').eq('hallazgo_id', id).order('fecha') : { data: [] }, hayMini ? sb.from('hallazgos').select('miniaturas').eq('id', id).maybeSingle() : { data: null }]);
+  if (av.error && /hallazgos_avances|relation|schema cache/i.test(av.error.message || '')) hayAvances = false;
   const minis = mm.data?.miniaturas || {}, fz = (l) => nFotos(l, minis);
+  const puedeSeguir = hayAvances && h.estado === 'ABIERTO' && (gestiona() || h.creado_por === user.id);
   const fila = (k, v) => `<div class="dato"><b>${k}</b><span>${v || '—'}</span></div>`;
   const puedeEditar = gestiona() || (h.creado_por === user.id && h.estado === 'ABIERTO');
   $('det').innerHTML = `<div class="t" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">${esc(h.numero)}</h2><span class="b ${h.tipo}">${TIPO[h.tipo]}</span><span class="b ${est(h)}">${est(h)}</span></div>
     <div class="traza"><span class="ok">① Registrado<br>${dmy(h.fecha_reporte)}</span><span class="${h.rsst_cargado ? 'ok' : ''}">② Cargado en RSST<br>${h.rsst_cargado ? dmy(h.rsst_fecha) : 'pendiente'}</span><span class="${h.estado === 'CERRADO' ? 'ok' : ''}">③ Cerrado<br>${h.estado === 'CERRADO' ? dmy(h.cierre_fecha) : 'pendiente'}</span></div>
     ${fila('Fecha del reporte', dmy(h.fecha_reporte))}${fila('Tarea', esc(h.tarea))}${fila('Hallazgo', esc(h.descripcion).replace(/\n/g, '<br>'))}${fila('Acciones a tomar', esc(h.acciones).replace(/\n/g, '<br>'))}
-    ${fila('Plazo', plazoTxt(h))}${fila('Fecha límite', dmy(h.fecha_limite) + (est(h) === 'VENCIDO' ? ` (venció hace ${-h.dias_restantes} día(s))` : ''))}${fila('Observador', esc(h.observador_nombre))}${fila('Responsable', esc(h.responsable_correo))}
+    ${fila('Plazo', plazoTxt(h) + (h.prorroga_dias > 0 ? ` <span class="b ampl">ampliado +${h.prorroga_dias} días</span>` : ''))}${fila('Fecha límite', dmy(h.fecha_limite) + (est(h) === 'VENCIDO' ? ` (venció hace ${-h.dias_restantes} día(s))` : ''))}${fila('Observador', esc(h.observador_nombre))}${fila('Responsable', esc(h.responsable_correo))}
     <b style="color:var(--az);font-size:13px;display:block;margin-top:10px">Evidencia del hallazgo</b>${fz(h.evidencia)}
     ${h.estado === 'CERRADO' ? `<div class="card" style="background:#f1f8f2"><b style="color:var(--verde)">Cierre · ${dmy(h.cierre_fecha)}</b><p style="margin:6px 0">${esc(h.cierre_descripcion)}</p><span class="ayuda">Cerrado por ${esc(h.cerrado_por) || '—'}</span>${fz(h.cierre_evidencia)}</div>` : ''}
     ${gestiona() ? `<div class="card" style="background:#f7f1fb"><b style="color:#6a1b9a">RSST (casa central)</b>
@@ -664,8 +668,19 @@ async function detalle(id) {
       ${camposRSST(h).map(([k, v], i) => `<div class="cp"><small>${esc(k)}</small><div>${esc(v) || '—'}</div><button class="chico sec" onclick="copiarCampo(${h.id},${i})">Copiar</button></div>`).join('')}
       <div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 12px"><button class="chico" onclick="copiarTodo(${h.id})">Copiar todo</button>${(cacheFotos[h.id] || []).length ? `<button class="chico sec" onclick="fotosTelefono(${h.id})">🖼 Guardar fotos en el teléfono</button>` : ''}</div>
       <p class="ayuda" style="margin:0 0 10px">Las fotos de esta sesión se pueden guardar para subirlas al formulario del RSST; después quedan solo en OneDrive.</p></details>
-    <b style="color:var(--az);font-size:13px;display:block;margin-top:12px">Historial</b>
-    <div class="hist">${(hi.data || []).map(x => `<p><b>${esc(x.accion)}</b> — ${esc(x.detalle)}<br><small>${esc(x.usuario_nombre || 'sistema')} · ${new Intl.DateTimeFormat('es-CL', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date(x.fecha))}</small></p>`).join('') || '<small>Sin movimientos</small>'}</div>
+    ${puedeSeguir ? `<div class="card segui"><b style="color:var(--n7)">Seguimiento</b>
+      <textarea id="s-txt" placeholder="Registra un avance: qué se hizo, con quién se gestionó, qué falta y para cuándo (ej.: Se solicitó cotización a ADC; entrega estimada 22-12)" style="min-height:70px"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="chico" onclick="guardarAvance(${h.id})">Registrar avance</button>${gestiona() ? `<button class="chico sec" onclick="abrirAmpl(${h.id})">⏱ Ampliar plazo</button>` : ''}</div>
+      ${gestiona() ? `<div id="s-ampl" style="display:none;margin-top:10px;padding-top:6px;border-top:1px dashed var(--borde)"><div class="fila"><div><label>Agregar</label><select id="s-dias" onchange="nuevoLimite(${h.id})">${[3, 7, 14, 21, 30].map(d => `<option value="${d}">${d} días</option>`).join('')}</select></div><div><label>Nuevo límite</label><input id="s-nuevo" readonly/></div></div>
+        <label>Motivo de la ampliación (obligatorio)</label><textarea id="s-mot" placeholder="Ej.: El repuesto llega desde Santiago y no estará antes del límite" style="min-height:60px"></textarea>
+        <button class="chico" style="margin-top:8px" onclick="ampliarPlazo(${h.id})">Confirmar ampliación</button><p class="ayuda" style="margin-top:6px">Queda registrada con tu nombre y fecha. Total ampliado hasta ahora: ${h.prorroga_dias || 0} días (máximo 90).</p></div>` : ''}
+      <div id="s-err"></div></div>` : ''}
+    <b style="color:var(--az);font-size:13px;display:block;margin-top:12px">Bitácora e historial</b>
+    <div class="hist">${[...(hi.data || []).map(x => ({ ...x, k: 'h' })), ...(av.data || []).map(x => ({ ...x, k: x.tipo === 'AMPLIACION' ? 'a' : 'v' }))].sort((a, b) => new Date(a.fecha) - new Date(b.fecha)).map(x => {
+      const cuando = new Intl.DateTimeFormat('es-CL', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date(x.fecha));
+      return x.k === 'h' ? `<p><b>${esc(x.accion)}</b> — ${esc(x.detalle)}<br><small>${esc(x.usuario_nombre || 'sistema')} · ${cuando}</small></p>`
+        : `<p class="${x.k === 'a' ? 'pa' : 'pv'}"><b>${x.k === 'a' ? '⏱ Plazo ampliado +' + x.dias + ' días' : '💬 Avance'}</b><br>${esc(x.texto).replace(/\n/g, '<br>')}<br><small>${esc(x.usuario_nombre || '—')} · ${cuando}</small></p>`;
+    }).join('') || '<small>Sin movimientos</small>'}</div>
     <div id="d-err"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
       <button class="sec" onclick="cerrarModal('m-det')">Volver</button>
@@ -674,6 +689,23 @@ async function detalle(id) {
       ${h.estado === 'CERRADO' && gestiona() ? `<button class="sec" onclick="reabrir(${h.id})">Reabrir</button>` : ''}
       ${rol === 'jefe_terreno' ? `<button class="rojo chico" onclick="eliminar(${h.id})">Eliminar</button>` : ''}
     </div>`;
+}
+let hayAvances = true;   // si la tabla de seguimiento aún no existe en la base, la ficha funciona igual sin esa sección
+function sumarDias(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function nuevoLimite(id) { const h = rows.find(x => x.id === id); if (h && $('s-nuevo')) $('s-nuevo').value = dmy(sumarDias(h.fecha_limite, +$('s-dias').value)); }
+function abrirAmpl(id) { const b = $('s-ampl'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; nuevoLimite(id); }
+async function guardarAvance(id) {
+  const t = $('s-txt').value.trim(), err = (x) => { $('s-err').innerHTML = `<div class="err">${esc(x)}</div>`; };
+  if (!t) return err('Escribe el avance.'); if (!navigator.onLine) return err('Sin conexión: para registrar avances necesitas internet.');
+  const { error } = await sb.rpc('hallazgo_avance', { p_id: id, p_texto: t });
+  if (error) return err(msgErr(error)); toast('Avance registrado'); await cargar(); detalle(id);
+}
+async function ampliarPlazo(id) {
+  const m = $('s-mot').value.trim(), d = +$('s-dias').value, err = (x) => { $('s-err').innerHTML = `<div class="err">${esc(x)}</div>`; };
+  if (!m) return err('Indica el motivo de la ampliación.'); if (!navigator.onLine) return err('Sin conexión: para ampliar el plazo necesitas internet.');
+  if (!confirm(`¿Ampliar el plazo en ${d} días? Quedará registrado con tu nombre.`)) return;
+  const { data, error } = await sb.rpc('hallazgo_ampliar_plazo', { p_id: id, p_dias: d, p_motivo: m });
+  if (error) return err(msgErr(error)); toast('Plazo ampliado'); sincronizar(data); await cargar(); detalle(id);
 }
 function abrirCierre(id) {
   fotosCierre = [];

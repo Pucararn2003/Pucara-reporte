@@ -226,7 +226,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-19.5';
+const VERSION = '2026-12-19.6';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -881,12 +881,24 @@ function crearDocRP(cfg) {
   return { addHtml, addTabla, fin };
 }
 // cada página se convierte por separado en una imagen de hoja carta completa (así nada se corta ni se desplaza)
+// el logo se dibuja sobre el azul del encabezado a ~4 veces su tamaño en pantalla (nítido y liviano)
+const _lnit = {};
+async function logoNitido(src, aspecto) {
+  if (_lnit[src]) return _lnit[src];
+  const im = await new Promise((ok, no) => { const x = new Image(); x.onload = () => ok(x); x.onerror = no; x.src = src; }), h = 400, w = Math.round(h * aspecto), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.fillStyle = '#1a3a5c'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
+  return _lnit[src] = c.toDataURL('image/jpeg', 0.95);
+}
 async function paginasAPdf(host) {
-  await cargarPDF(); const opt = { margin: 0, image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 1.7, backgroundColor: '#fff', windowWidth: 816, scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' } };
+  await cargarPDF(); const opt = { margin: 0, image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2.2, backgroundColor: '#fff', windowWidth: 816, scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' } };
   const pgs = [...host.querySelectorAll('.rp-page')]; let pdf = null;
-  for (const p of pgs) {
-    if (!pdf) { pdf = await html2pdf().set(opt).from(p).toPdf().get('pdf'); while (pdf.getNumberOfPages() > 1) pdf.deletePage(pdf.getNumberOfPages()); continue; }
-    const cv = await html2pdf().set(opt).from(p).toCanvas().get('canvas'); pdf.addPage('letter', 'portrait'); pdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 8.5, 11);
+  for (const [n, p] of pgs.entries()) {
+    // el logo no se rasteriza con la página: se inserta aparte a resolución completa para que salga nítido
+    const im = p.querySelector('.rp-logo img'), r0 = p.getBoundingClientRect(), r = im ? im.getBoundingClientRect() : null, src = im ? im.src : '';
+    if (im) im.style.visibility = 'hidden';
+    if (n === 0) { pdf = await html2pdf().set(opt).from(p).toPdf().get('pdf'); while (pdf.getNumberOfPages() > 1) pdf.deletePage(pdf.getNumberOfPages()); }
+    else { const cv = await html2pdf().set(opt).from(p).toCanvas().get('canvas'); pdf.addPage('letter', 'portrait'); pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 8.5, 11); }
+    if (im) { im.style.visibility = ''; if (src.startsWith('data:image')) { pdf.setPage(n + 1); pdf.addImage(await logoNitido(src, r.width / r.height), 'JPEG', (r.left - r0.left) / 96, (r.top - r0.top) / 96, r.width / 96, r.height / 96); } }
   }
   host.remove(); return pdf.output('blob');
 }

@@ -226,7 +226,7 @@ button:focus:not(:focus-visible){outline:0}
 const SUPABASE_URL = 'https://ftbsqhcvxnyrkajgavaa.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0YnNxaGN2eG55cmthamdhdmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1Mjg2OTIsImV4cCI6MjA5MDEwNDY5Mn0.v_Oif1dHmSp-pVp9Dctopona3NlTIDbX9pcdaRMrD0w';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const VERSION = '2026-12-19.6';
+const VERSION = '2026-12-19.7';
 const TZ = 'America/Santiago', POR_VENCER = 2, MAIL_ARCHIVO = 'monitoreo.geotecniaqb@outlook.com';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -890,17 +890,24 @@ async function logoNitido(src, aspecto) {
   return _lnit[src] = c.toDataURL('image/jpeg', 0.95);
 }
 async function paginasAPdf(host) {
-  await cargarPDF(); const opt = { margin: 0, image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2.2, backgroundColor: '#fff', windowWidth: 816, scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' } };
-  const pgs = [...host.querySelectorAll('.rp-page')]; let pdf = null;
-  for (const [n, p] of pgs.entries()) {
-    // el logo no se rasteriza con la página: se inserta aparte a resolución completa para que salga nítido
-    const im = p.querySelector('.rp-logo img'), r0 = p.getBoundingClientRect(), r = im ? im.getBoundingClientRect() : null, src = im ? im.src : '';
-    if (im) im.style.visibility = 'hidden';
-    if (n === 0) { pdf = await html2pdf().set(opt).from(p).toPdf().get('pdf'); while (pdf.getNumberOfPages() > 1) pdf.deletePage(pdf.getNumberOfPages()); }
-    else { const cv = await html2pdf().set(opt).from(p).toCanvas().get('canvas'); pdf.addPage('letter', 'portrait'); pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 8.5, 11); }
-    if (im) { im.style.visibility = ''; if (src.startsWith('data:image')) { pdf.setPage(n + 1); pdf.addImage(await logoNitido(src, r.width / r.height), 'JPEG', (r.left - r0.left) / 96, (r.top - r0.top) / 96, r.width / 96, r.height / 96); } }
-  }
-  host.remove(); return pdf.output('blob');
+  await cargarPDF(); const { jsPDF } = window.jspdf, pdf = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait', compress: true });
+  // cada página se pasa a una zona de captura fija en la esquina (0,0): así el resultado no depende del tamaño de la ventana ni del scroll
+  const cap = document.createElement('div'); cap.style.cssText = 'position:fixed;left:0;top:0;width:816px;height:1056px;z-index:-1;overflow:hidden;background:#fff'; document.body.appendChild(cap);
+  const pgs = [...host.querySelectorAll('.rp-page')];
+  try {
+    for (const [n, p] of pgs.entries()) {
+      // el logo no se rasteriza con la página: se inserta aparte a resolución completa para que salga nítido
+      const im = p.querySelector('.rp-logo img'), r0 = p.getBoundingClientRect(), r = im ? im.getBoundingClientRect() : null, src = im ? im.src : '';
+      if (im) im.style.visibility = 'hidden';
+      cap.appendChild(p);
+      const cv = await window.html2canvas(p, { scale: 2.2, backgroundColor: '#fff', width: 816, height: 1056, x: 0, y: 0, scrollX: 0, scrollY: 0, windowWidth: 816, windowHeight: 1056, logging: false });
+      host.appendChild(p); if (im) im.style.visibility = '';
+      if (n) pdf.addPage('letter', 'portrait');
+      pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 8.5, 11);
+      if (im && src.startsWith('data:image')) pdf.addImage(await logoNitido(src, r.width / r.height), 'JPEG', (r.left - r0.left) / 96, (r.top - r0.top) / 96, r.width / 96, r.height / 96);
+    }
+  } finally { cap.remove(); host.remove(); }
+  return pdf.output('blob');
 }
 async function construirInforme(i, c) {
   const k = i.k, hoy = hoyISO(), per = `${dmy(i.d)} al ${dmy(i.h)}`;
@@ -1015,7 +1022,7 @@ async function bajar(blob, nombre) {
 async function descargarPDF() { try { toast('Generando PDF…'); const { blob, i } = await pdfBlob(); bajar(blob, nombreArch(i, 'pdf')); } catch (e) { toast('PDF: ' + msgErr(e), 6000); } }
 const cargarScript = (src, listo, msg) => listo() ? Promise.resolve() : new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => no(new Error(msg)); document.head.appendChild(e); });
 const cargarXLSX = () => cargarScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', () => window.XLSX, 'Sin conexión para generar el Excel');
-const cargarPDF = () => cargarScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js', () => window.html2pdf, 'Sin conexión para generar el PDF');
+const cargarPDF = () => Promise.all([cargarScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js', () => window.html2canvas, 'Sin conexión para generar el PDF'), cargarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', () => window.jspdf, 'Sin conexión para generar el PDF')]);
 async function excelBlob(soloRsst) {
   await cargarXLSX(); const i = datosInforme();
   const l = soloRsst ? rows.filter(x => !x.rsst_cargado).slice().reverse() : [...new Map([...i.rep, ...i.cer, ...i.pend].map(x => [x.id, x])).values()].sort((a, b) => a.id - b.id);
